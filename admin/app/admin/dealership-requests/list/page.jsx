@@ -1,7 +1,7 @@
 "use client";
 
-import { useState, useEffect } from "react";
-import { useRouter } from "next/navigation";
+import { useState, useEffect, Suspense } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import api from "@/lib/api";
 import { toast } from "sonner";
@@ -39,11 +39,25 @@ import {
   DialogDescription,
   DialogFooter,
 } from "@/components/ui/dialog";
-import { Switch } from "@/components/ui/switch";
 
 const columns = [
   { key: "checkbox", label: "" },
   { key: "id", label: "ID" },
+  {
+    key: "website",
+    label: "Storefront",
+    render: (row) => (
+      <span
+        className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold ${
+          row.website === "quickhop"
+            ? "bg-amber-100 text-amber-800 border border-amber-300"
+            : "bg-emerald-100 text-emerald-800 border border-emerald-300"
+        }`}
+      >
+        {row.website === "quickhop" ? "Quick Shop" : "Green Grass"}
+      </span>
+    ),
+  },
   { key: "companyName", label: "Company" },
   { key: "contact", label: "Contact" },
   { key: "email", label: "Email" },
@@ -63,10 +77,10 @@ const columns = [
             : "secondary"
         }
       >
-        {row.status=='approved'
-          ? row.status.charAt(0).toUpperCase() + row.status.slice(1)
-          : row.status=='rejected'
-          ? row.status.charAt(0).toUpperCase() + row.status.slice(1)
+        {row.status === "approved"
+          ? "Approved"
+          : row.status === "rejected"
+          ? "Rejected"
           : "Pending"}
       </Badge>
     ),
@@ -97,8 +111,12 @@ const columns = [
   },
 ];
 
-export default function DealerRegistrations() {
+function DealerRegistrationsContent() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const initialWebsite = searchParams.get("website") || "all";
+
+  const [websiteFilter, setWebsiteFilter] = useState(initialWebsite);
   const [dealers, setDealers] = useState([]);
   const [selectedIds, setSelectedIds] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -120,18 +138,28 @@ export default function DealerRegistrations() {
     order: "desc",
   });
 
+  useEffect(() => {
+    const queryWebsite = searchParams.get("website");
+    if (queryWebsite) {
+      setWebsiteFilter(queryWebsite);
+      setPagination((prev) => ({ ...prev, currentPage: 1 }));
+    }
+  }, [searchParams]);
+
   const fetchDealers = async () => {
     try {
       setLoading(true);
-      const res = await api.get("/dealer-registrations", {
-        params: {
-          page: pagination.currentPage,
-          limit: pagination.limit,
-          search: filters.search,
-          sort: filters.sort,
-          order: filters.order,
-        },
-      });
+      const params = {
+        page: pagination.currentPage,
+        limit: pagination.limit,
+        search: filters.search,
+        sort: filters.sort,
+        order: filters.order,
+      };
+      if (websiteFilter && websiteFilter !== "all") {
+        params.website = websiteFilter;
+      }
+      const res = await api.get("/dealer-registrations", { params });
 
       setDealers(res.data.data || []);
       setPagination(res.data.pagination || pagination);
@@ -144,7 +172,7 @@ export default function DealerRegistrations() {
 
   useEffect(() => {
     fetchDealers();
-  }, [pagination.currentPage, pagination.limit, filters, flag]);
+  }, [pagination.currentPage, pagination.limit, filters, flag, websiteFilter]);
 
   const handleViewDealer = (id) => {
     router.push(`/admin/dealership-requests/${id}`);
@@ -179,34 +207,35 @@ export default function DealerRegistrations() {
     try {
       const idsToDelete = singleDeleteId ? [singleDeleteId] : selectedIds;
 
-      await api.post("/bulk-delete-dealer-registrations", { ids: idsToDelete });
+      await api.delete("/dealer-registrations/bulk", {
+        data: { ids: idsToDelete },
+      });
 
       toast.success(
-        `${idsToDelete.length} dealer registration${
-          idsToDelete.length > 1 ? "s" : ""
-        } deleted`
+        singleDeleteId
+          ? "Dealer registration deleted successfully"
+          : `${idsToDelete.length} registrations deleted successfully`
       );
+
       setSelectedIds([]);
       setSingleDeleteId(null);
-      setFlag((prev) => !prev);
-    } catch {
-      toast.error("Failed to delete dealer registrations");
+      setShowConfirmDialog(false);
+      setFlag(!flag);
+    } catch (err) {
+      toast.error("Failed to delete registration(s)");
     } finally {
       setIsActionLoading(false);
-      setShowConfirmDialog(false);
     }
   };
 
   const handlePageChange = (newPage) => {
-    if (newPage >= 1 && newPage <= pagination.totalPages) {
-      setPagination((prev) => ({ ...prev, currentPage: newPage }));
-    }
+    setPagination((prev) => ({ ...prev, currentPage: newPage }));
   };
 
-  const handleLimitChange = (value) => {
+  const handleLimitChange = (newLimit) => {
     setPagination((prev) => ({
       ...prev,
-      limit: Number(value),
+      limit: parseInt(newLimit),
       currentPage: 1,
     }));
   };
@@ -217,47 +246,57 @@ export default function DealerRegistrations() {
   };
 
   const getConfirmDescription = () => {
-    const count = singleDeleteId ? 1 : selectedIds.length;
-    return `Are you sure you want to delete ${count} dealer registration${
-      count > 1 ? "s" : ""
-    }?`;
-  };
-
-  const handleToggleApproval = async (id, newStatus) => {
-    try {
-      // Optimistic update (optional - improves UX)
-      setDealers((prev) =>
-        prev.map((dealer) =>
-          dealer.id === id ? { ...dealer, isApproved: newStatus } : dealer
-        )
-      );
-
-      // Call your toggle API endpoint
-      await api.patch(`/dealer-registration/${id}`, {
-        isApproved: newStatus,
-      });
-      // Or if you're using the toggle endpoint directly:
-      // await api.patch(`/dealer-registrations/${id}`);
-
-      toast.success(
-        `Dealer ${newStatus ? "approved" : "set to pending"} successfully`
-      );
-    } catch (error) {
-      // Revert optimistic update on error
-      setDealers((prev) =>
-        prev.map((dealer) =>
-          dealer.id === id ? { ...dealer, isApproved: !newStatus } : dealer
-        )
-      );
-
-      toast.error("Failed to update approval status");
+    if (singleDeleteId) {
+      return "Are you sure you want to delete this dealer registration? This action cannot be undone.";
     }
+    return `Are you sure you want to delete ${selectedIds.length} dealer registration(s)? This action cannot be undone.`;
   };
 
   return (
     <div className="space-y-4 sm:space-y-6 p-4">
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-        <h2 className="text-xl sm:text-2xl font-bold">Dealer Registrations</h2>
+        <div>
+          <h2 className="text-xl sm:text-2xl font-bold">Dealership Applications</h2>
+          <p className="text-sm text-gray-500">
+            Review and approve wholesale and dealer applications from Green Grass and Quick Shop
+          </p>
+        </div>
+      </div>
+
+      {/* Website Scope Tabs */}
+      <div className="flex border-b border-gray-200 gap-2">
+        <button
+          onClick={() => { setWebsiteFilter("all"); setPagination(p => ({ ...p, currentPage: 1 })); }}
+          className={`py-2 px-4 font-medium text-sm border-b-2 transition-colors ${
+            websiteFilter === "all"
+              ? "border-blue-600 text-blue-600 font-semibold"
+              : "border-transparent text-gray-500 hover:text-gray-700"
+          }`}
+        >
+          All Requests
+        </button>
+        <button
+          onClick={() => { setWebsiteFilter("greengrass"); setPagination(p => ({ ...p, currentPage: 1 })); }}
+          className={`py-2 px-4 font-medium text-sm border-b-2 transition-colors flex items-center gap-2 ${
+            websiteFilter === "greengrass"
+              ? "border-emerald-600 text-emerald-700 font-semibold"
+              : "border-transparent text-gray-500 hover:text-gray-700"
+          }`}
+        >
+          <span className="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
+          Green Grass Requests
+        </button>
+        <button
+          onClick={() => { setWebsiteFilter("quickhop"); setPagination(p => ({ ...p, currentPage: 1 })); }}
+          className={`py-2 px-4 font-medium text-sm border-b-2 transition-colors flex items-center gap-2 ${
+            websiteFilter === "quickhop"
+              ? "border-amber-500 text-amber-700 font-semibold"
+              : "border-transparent text-gray-500 hover:text-gray-700"
+          }`}
+        >
+          <span className="w-2.5 h-2.5 rounded-full bg-amber-500"></span>
+          Quick Shop Requests
+        </button>
       </div>
 
       <div className="flex flex-col sm:flex-row gap-4 flex-wrap">
@@ -339,7 +378,7 @@ export default function DealerRegistrations() {
                       <div className="flex flex-col items-center">
                         <AlertCircle className="h-12 w-12 text-gray-400 mb-4" />
                         <p className="text-lg text-gray-600">
-                          No dealer registrations found
+                          No dealer registrations found for this storefront
                         </p>
                       </div>
                     </TableCell>
@@ -356,6 +395,11 @@ export default function DealerRegistrations() {
                         />
                       </TableCell>
                       <TableCell className="font-medium">{row.id}</TableCell>
+                      <TableCell>
+                        {columns
+                          .find((c) => c.key === "website")
+                          ?.render(row)}
+                      </TableCell>
                       <TableCell>{row.companyName}</TableCell>
                       <TableCell>{`${row.firstName} ${row.lastName}`}</TableCell>
                       <TableCell>{row.email}</TableCell>
@@ -373,7 +417,7 @@ export default function DealerRegistrations() {
                       <TableCell>
                         {columns
                           .find((c) => c.key === "actions")
-                          .render(row, {
+                          ?.render(row, {
                             onView: handleViewDealer,
                             onDelete: handleDeleteDealer,
                           })}
@@ -463,5 +507,13 @@ export default function DealerRegistrations() {
         </DialogContent>
       </Dialog>
     </div>
+  );
+}
+
+export default function DealerRegistrations() {
+  return (
+    <Suspense fallback={<LoadingSpinner size="lg" />}>
+      <DealerRegistrationsContent />
+    </Suspense>
   );
 }

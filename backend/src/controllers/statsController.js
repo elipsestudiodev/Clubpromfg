@@ -5,19 +5,21 @@ const fs = require('fs');
 const prisma = new PrismaClient();
 
 const getStatsCards = async (req, res) => {
-    const { page = 1, limit = 10, search = '', sort = 'createdAt', order = 'asc' } = req.query;
+    const { page = 1, limit = 10, search = '', sort = 'createdAt', order = 'asc', website } = req.query;
     const pageNum = parseInt(page) || 1;
     const limitNum = parseInt(limit) || 10;
 
     const skip = (pageNum - 1) * limitNum;
     try {
-        const where = search
-            ? {
-                OR: [
-                    { title: { contains: search } },
-                ],
-            }
-            : {};
+        const where = {};
+        if (website && website !== 'all') {
+            where.website = website;
+        }
+        if (search) {
+            where.OR = [
+                { title: { contains: search } },
+            ];
+        }
 
         const [statsCards, total] = await prisma.$transaction([
             prisma.statsCards.findMany({
@@ -61,13 +63,13 @@ const getStatsCardById = async (req, res) => {
 
 const createStatsCard = async (req, res) => {
     try {
-        const { title, value, link } = req.body;
+        const { title, value, link, website = 'greengrass' } = req.body;
         let imageUrl = null;
         if (req.file) {
             imageUrl = `/uploads/stats-cards/${req.file.filename}`;
         }
         const newStatsCard = await prisma.statsCards.create({
-            data: { title, value, link, imageUrl },
+            data: { title, value, link, imageUrl, website: website || 'greengrass' },
         });
         res.status(201).json({ statsCard: newStatsCard, message: 'Stats card created successfully' });
     }
@@ -80,7 +82,7 @@ const createStatsCard = async (req, res) => {
 const updateStatsCard = async (req, res) => {
     try {
         const { id } = req.params;
-        const { title, value, link } = req.body;
+        const { title, value, link, website } = req.body;
 
         const existing = await prisma.statsCards.findUnique({ where: { id: parseInt(id) } });
         if (!existing) return res.status(404).json({ error: 'Stats card not found' });
@@ -95,9 +97,12 @@ const updateStatsCard = async (req, res) => {
             imageUrl = `/uploads/stats-cards/${req.file.filename}`;
         }
 
+        const updateData = { title, value, link, imageUrl };
+        if (website) updateData.website = website;
+
         const updatedStatsCard = await prisma.statsCards.update({
             where: { id: parseInt(id) },
-            data: { title, value, link, imageUrl },
+            data: updateData,
         });
         res.status(200).json({ statsCard: updatedStatsCard, message: 'Stats card updated successfully' });
     }

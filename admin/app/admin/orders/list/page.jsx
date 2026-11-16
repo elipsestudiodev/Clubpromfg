@@ -1,7 +1,7 @@
 "use client";
 
-import { useState, useEffect } from "react";
-import { useRouter } from "next/navigation";
+import { useState, useEffect, Suspense } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import api from "@/lib/api";
 import { toast } from "sonner";
@@ -29,6 +29,21 @@ import {
 const columns = [
   { key: "checkbox", label: "" },
   { key: "id", label: "Order ID" },
+  {
+    key: "website",
+    label: "Storefront",
+    render: (row) => (
+      <span
+        className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold ${
+          row.website === "quickhop"
+            ? "bg-amber-100 text-amber-800 border border-amber-300"
+            : "bg-emerald-100 text-emerald-800 border border-emerald-300"
+        }`}
+      >
+        {row.website === "quickhop" ? "Quick Shop" : "Green Grass"}
+      </span>
+    ),
+  },
   { key: "customer", label: "Customer" },
   { key: "totalAmount", label: "Total Amount" },
   { key: "status", label: "Status" },
@@ -60,8 +75,12 @@ const columns = [
   },
 ];
 
-export default function Orders() {
+function OrdersContent() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const initialWebsite = searchParams.get("website") || "all";
+
+  const [websiteFilter, setWebsiteFilter] = useState(initialWebsite);
   const [orders, setOrders] = useState([]);
   const [selectedIds, setSelectedIds] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -84,6 +103,14 @@ export default function Orders() {
     order: "desc",
   });
 
+  useEffect(() => {
+    const queryWebsite = searchParams.get("website");
+    if (queryWebsite) {
+      setWebsiteFilter(queryWebsite);
+      setPagination((prev) => ({ ...prev, currentPage: 1 }));
+    }
+  }, [searchParams]);
+
   /* --------------------------- FETCH ORDERS --------------------------- */
   const fetchOrders = async () => {
     try {
@@ -96,8 +123,12 @@ export default function Orders() {
         sort: filters.sort,
         order: filters.order,
       };
+      if (websiteFilter && websiteFilter !== "all") {
+        params.website = websiteFilter;
+      }
 
       const res = await api.get("/orders", { params });
+
       setOrders(res.data.data || []);
       setPagination(res.data.pagination || pagination);
     } catch (err) {
@@ -110,7 +141,7 @@ export default function Orders() {
 
   useEffect(() => {
     fetchOrders();
-  }, [pagination.currentPage, pagination.limit, filters, flag]);
+  }, [pagination.currentPage, pagination.limit, filters, flag, websiteFilter]);
 
   /* --------------------------- ACTIONS --------------------------- */
   const handleViewOrder = (id) => {
@@ -178,7 +209,48 @@ export default function Orders() {
     <div className="space-y-4 sm:space-y-6 p-4">
       {/* Header */}
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-        <h2 className="text-xl sm:text-2xl font-bold">Orders</h2>
+        <div>
+          <h2 className="text-xl sm:text-2xl font-bold">Orders Management</h2>
+          <p className="text-sm text-gray-500">
+            View customer orders, live shipping status, and originating storefront
+          </p>
+        </div>
+      </div>
+
+      {/* Website Scope Tabs */}
+      <div className="flex border-b border-gray-200 gap-2">
+        <button
+          onClick={() => { setWebsiteFilter("all"); setPagination(p => ({ ...p, currentPage: 1 })); }}
+          className={`py-2 px-4 font-medium text-sm border-b-2 transition-colors ${
+            websiteFilter === "all"
+              ? "border-blue-600 text-blue-600 font-semibold"
+              : "border-transparent text-gray-500 hover:text-gray-700"
+          }`}
+        >
+          All Orders
+        </button>
+        <button
+          onClick={() => { setWebsiteFilter("greengrass"); setPagination(p => ({ ...p, currentPage: 1 })); }}
+          className={`py-2 px-4 font-medium text-sm border-b-2 transition-colors flex items-center gap-2 ${
+            websiteFilter === "greengrass"
+              ? "border-emerald-600 text-emerald-700 font-semibold"
+              : "border-transparent text-gray-500 hover:text-gray-700"
+          }`}
+        >
+          <span className="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
+          Green Grass Orders
+        </button>
+        <button
+          onClick={() => { setWebsiteFilter("quickhop"); setPagination(p => ({ ...p, currentPage: 1 })); }}
+          className={`py-2 px-4 font-medium text-sm border-b-2 transition-colors flex items-center gap-2 ${
+            websiteFilter === "quickhop"
+              ? "border-amber-500 text-amber-700 font-semibold"
+              : "border-transparent text-gray-500 hover:text-gray-700"
+          }`}
+        >
+          <span className="w-2.5 h-2.5 rounded-full bg-amber-500"></span>
+          Quick Shop Orders
+        </button>
       </div>
 
       {/* Filters */}
@@ -240,7 +312,7 @@ export default function Orders() {
                     <TableCell colSpan={columns.length} className="text-center py-12">
                       <div className="flex flex-col items-center">
                         <AlertCircle className="h-12 w-12 text-gray-400 mb-4" />
-                        <p className="text-lg text-gray-600">No orders found</p>
+                        <p className="text-lg text-gray-600">No orders found for this storefront</p>
                       </div>
                     </TableCell>
                   </TableRow>
@@ -255,10 +327,15 @@ export default function Orders() {
                       </TableCell>
                       <TableCell className="font-medium">#{row.id}</TableCell>
                       <TableCell>
+                        {columns
+                          .find((c) => c.key === "website")
+                          ?.render(row)}
+                      </TableCell>
+                      <TableCell>
                         {row.customer?.fullName || "-"}<br />
                         <span className="text-sm text-gray-500">{row.customer?.email}</span>
                       </TableCell>
-                      <TableCell>${row.totalAmount}</TableCell>
+                      <TableCell className="font-semibold">${row.totalAmount}</TableCell>
                       <TableCell>
                         <span className={`px-2 py-1 rounded text-xs font-medium
                           ${row.status === "PENDING" ? "bg-yellow-100 text-yellow-800" :
@@ -349,5 +426,13 @@ export default function Orders() {
         </DialogContent>
       </Dialog>
     </div>
+  );
+}
+
+export default function Orders() {
+  return (
+    <Suspense fallback={<LoadingSpinner size="lg" />}>
+      <OrdersContent />
+    </Suspense>
   );
 }

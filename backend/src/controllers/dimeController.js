@@ -233,6 +233,7 @@ exports.dimeCharge = async (req, res) => {
             shipmentStatus: "UNKNOWN",
             carrier:        chosenCarrier,
             serviceLevel:   chosenService,
+            website:        req.body.website || "greengrass",
             shipFirstName,
             shipLastName,
             shipAddress1:   shipAddr.address1 || customer.commercialStreet || customer.billingStreet || null,

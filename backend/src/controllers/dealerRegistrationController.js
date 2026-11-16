@@ -103,6 +103,7 @@ const createDealerRegistration = async (req, res) => {
     const dealer = await prisma.dealerRegistration.create({
       data: {
         ...data,
+        website: data.website || "greengrass",
         resaleCertificate,
         interestedBrands: data.interestedBrands || [],
         sellBrands: data.sellBrands || [],
@@ -150,20 +151,24 @@ const createDealerRegistration = async (req, res) => {
     );
 
     // Send credentials to dealer
+    const isQuickHop = (data.website || "").toLowerCase() === "quickhop";
+    const siteTitle = isQuickHop ? "ClubPro Quick Shop" : "ClubPro GreenGrass";
+    const loginLink = isQuickHop ? "https://clubpromfg.com/quickhop/login" : "https://clubpromfg.com/greengrass/login";
+
     await sendEmail({
       to: data.email,
-      subject: "Your Dealer Account Application Has Been Received",
+      subject: `Your ${siteTitle} Dealer Account Application Has Been Received`,
       html: `
         <h2>Application Received</h2>
         <p>Dear ${data.firstName},</p>
-        <p>Thank you for registering with ClubPro GreenGrass. Your application has been received and is currently under review.</p>
+        <p>Thank you for registering with ${siteTitle}. Your application has been received and is currently under review.</p>
         <p>Our team will review your application and notify you once it has been approved (typically within 2-3 business days).</p>
         <p>Once approved, you will receive a separate confirmation email and will be able to log in using:</p>
         <p><strong>Username (Email):</strong> ${data.email}</p>
         <p><strong>Temporary Password:</strong> ${plainPassword}</p>
-        <p><strong>Login Link:</strong> <a href="https://clubpromfg.com/greengrass/login">https://clubpromfg.com/greengrass/login</a></p>
+        <p><strong>Login Link:</strong> <a href="${loginLink}">${loginLink}</a></p>
         <p><em>Note: Your account will only be active after approval. Please do not attempt to log in until you receive the approval email.</em></p>
-        <p>Best regards,<br>ClubPro GreenGrass Team</p>
+        <p>Best regards,<br>${siteTitle} Team</p>
       `,
     });
 
@@ -184,23 +189,25 @@ const createDealerRegistration = async (req, res) => {
 
 // ==================== GET ALL (PAGINATED) ====================
 const getAllDealerRegistrationsPagination = async (req, res) => {
-  const { page = 1, limit = 10, search = "", sort = "createdAt", order = "desc" } = req.query;
+  const { page = 1, limit = 10, search = "", sort = "createdAt", order = "desc", website } = req.query;
   const skip = (page - 1) * limit;
 
   try {
-    const where = search
-      ? {
-          OR: [
-            { companyName: { contains: search } },
-            { firstName: { contains: search } },
-            { lastName: { contains: search } },
-            { email: { contains: search } },
-            { phone: { contains: search } },
-            { commercialCity: { contains: search } },
-            { commercialState: { contains: search } },
-          ],
-        }
-      : {};
+    const where = {};
+    if (website && website !== "all") {
+      where.website = website;
+    }
+    if (search) {
+      where.OR = [
+        { companyName: { contains: search } },
+        { firstName: { contains: search } },
+        { lastName: { contains: search } },
+        { email: { contains: search } },
+        { phone: { contains: search } },
+        { commercialCity: { contains: search } },
+        { commercialState: { contains: search } },
+      ];
+    }
 
     const [dealers, totalItems] = await Promise.all([
       prisma.dealerRegistration.findMany({
@@ -213,7 +220,7 @@ const getAllDealerRegistrationsPagination = async (req, res) => {
           email: true, phone: true, mobile: true, fax: true,
           billingStreet: true, billingCity: true, billingState: true, billingZip: true, billingCountry: true,
           commercialStreet: true, commercialCity: true, commercialState: true, commercialZip: true, commercialCountry: true,
-          hasShowroom: true, isApproved: true, status: true,
+          hasShowroom: true, isApproved: true, status: true, website: true,
           interestedBrands: true, sellBrands: true, authorizedDealer: true,
           sellBrandsOther: true, authorizedDealersOther: true, resaleCertificate: true, createdAt: true,
         },
@@ -255,7 +262,7 @@ const getDealerRegistrationById = async (req, res) => {
         email: true, phone: true, mobile: true, fax: true,
         billingStreet: true, billingCity: true, billingState: true, billingZip: true, billingCountry: true,
         commercialStreet: true, commercialCity: true, commercialState: true, commercialZip: true, commercialCountry: true,
-        hasShowroom: true, isApproved: true, status: true,
+        hasShowroom: true, isApproved: true, status: true, website: true,
         interestedBrands: true, sellBrands: true, authorizedDealer: true,
         sellBrandsOther: true, authorizedDealersOther: true, resaleCertificate: true, createdAt: true,
       },

@@ -249,6 +249,7 @@ export default function Checkout() {
         amount: calculatedTotal,
         carrier: chosenCarrier,
         serviceLevel: currentShippingService,
+        website: 'greengrass',
         items: items.map((item) => ({
           id:    item.id,
           name:  item.name,

@@ -24,6 +24,7 @@ export default function HeroSectionDetails() {
 
   const [hero, setHero] = useState(null);
   const [form, setForm] = useState({
+    website: "greengrass",
     title: "",
     description: "",
     ctaTextOne: "",
@@ -38,7 +39,6 @@ export default function HeroSectionDetails() {
   const [imagePreview, setImagePreview] = useState(null);
   const [loading, setLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [showCancelConfirm, setShowCancelConfirm] = useState(false);
   const fileInputRef = useRef(null);
 
   /* ---------------- FETCH ---------------- */
@@ -51,6 +51,7 @@ export default function HeroSectionDetails() {
         const data = res.data.data;
         setHero(data);
         setForm({
+          website: data.website || "greengrass",
           title: data.title || "",
           description: data.description || "",
           ctaTextOne: data.ctaTextOne || "",
@@ -107,6 +108,7 @@ export default function HeroSectionDetails() {
     setIsSubmitting(true);
     try {
       const formData = new FormData();
+      formData.append("website", form.website);
       formData.append("title", form.title);
       formData.append("description", form.description);
       formData.append("ctaTextOne", form.ctaTextOne);
@@ -122,8 +124,8 @@ export default function HeroSectionDetails() {
 
       await formDataApi.put(`/hero-section/${id}/update`, formData);
 
-      toast.success("Hero section updated");
-      router.push("/admin/hero-sections/list");
+      toast.success("Hero banner updated successfully");
+      router.push(`/admin/hero-sections/list?website=${form.website}`);
     } catch (error) {
       console.error(error);
       toast.error(error.message || "Update failed");
@@ -133,7 +135,7 @@ export default function HeroSectionDetails() {
   };
 
   const handleCancel = () => {
-    router.push("/admin/hero-sections/list");
+    router.push(`/admin/hero-sections/list?website=${form.website}`);
   };
 
   /* ---------------- STATES ---------------- */
@@ -151,11 +153,29 @@ export default function HeroSectionDetails() {
 
   return (
     <div className="space-y-8 p-6 max-w-3xl mx-auto">
-      <h2 className="text-3xl font-bold">
-        Edit Hero Section
-      </h2>
+      <div>
+        <h2 className="text-3xl font-bold">Edit Hero Banner</h2>
+        <p className="text-sm text-gray-500">
+          Modify banner headline, links, and target storefront
+        </p>
+      </div>
 
       <Card className="p-6 space-y-6 bg-white">
+        {/* Target Website Store */}
+        <div>
+          <Label className="text-sm font-semibold">Target Website Store *</Label>
+          <select
+            name="website"
+            value={form.website}
+            onChange={handleChange}
+            disabled={isSubmitting}
+            className="w-full border rounded-lg p-2.5 mt-1 bg-gray-50 font-medium focus:ring-2 focus:ring-black outline-none"
+          >
+            <option value="greengrass">Green Grass Store (clubpromfg.com/greengrass)</option>
+            <option value="quickhop">Quick Shop Store (clubpromfg.com/quickhop)</option>
+          </select>
+        </div>
+
         <div>
           <Label className="text-sm font-semibold">Title *</Label>
           <Input
@@ -204,7 +224,7 @@ export default function HeroSectionDetails() {
           {imagePreview && (
             <div className="mt-4 relative inline-block">
               <img
-                src={imagePreview.startsWith('blob:') ? imagePreview : `${api.defaults.baseURL.replace('/api', '')}${imagePreview}`}
+                src={imagePreview.startsWith("blob:") ? imagePreview : `${api.defaults.baseURL.replace("/api", "")}${imagePreview}`}
                 alt="Preview"
                 className="h-40 rounded-lg object-cover border"
               />
@@ -277,6 +297,20 @@ export default function HeroSectionDetails() {
           </div>
         </div>
 
+        <div className="flex items-center gap-2 pt-2">
+          <input
+            type="checkbox"
+            id="isActive"
+            name="isActive"
+            checked={form.isActive}
+            onChange={handleChange}
+            className="w-4 h-4 text-black border-gray-300 rounded"
+          />
+          <Label htmlFor="isActive" className="text-sm font-semibold cursor-pointer">
+            Banner is Active (Visible on Storefront)
+          </Label>
+        </div>
+
         <div className="flex justify-end gap-4 pt-6">
           <Button
             variant="outline"
@@ -296,4 +330,3 @@ export default function HeroSectionDetails() {
     </div>
   );
 }
-

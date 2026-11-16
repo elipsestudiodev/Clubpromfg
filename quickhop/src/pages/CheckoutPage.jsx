@@ -253,6 +253,7 @@ const CheckoutPage = () => {
         amount: calculatedTotal,
         carrier: chosenCarrier,
         serviceLevel: currentShippingService,
+        website: 'quickhop',
         items: cartItems.map((item) => ({
           id:    item.id,
           name:  item.name,

@@ -192,6 +192,7 @@ model DealerRegistration {
   authorizedDealersOther String?
   resaleCertificate      String?
   sellBrandsOther        String?
+  website                String       @default("greengrass") @db.VarChar(50)
 }
 
 model Order {
@@ -205,6 +206,7 @@ model Order {
   labelUrl       String?     @db.Text
   carrier        String?     @db.VarChar(100)
   serviceLevel   String?     @db.VarChar(100)
+  website        String      @default("greengrass") @db.VarChar(50)
   createdAt      DateTime    @default(now())
   updatedAt      DateTime    @updatedAt
   fishbowlSalesOrderNumber String?   @db.VarChar(100)
@@ -266,6 +268,7 @@ model StatsCards {
   value     String    @db.VarChar(255)
   link      String?   @db.VarChar(255)
   imageUrl  String?   @db.Text
+  website   String    @default("greengrass") @db.VarChar(50)
   createdAt DateTime? @default(now())
   updatedAt DateTime? @updatedAt
 }
@@ -280,6 +283,7 @@ model HeroSection {
   ctaLinkOne  String?   @db.VarChar(255)
   ctaTextTwo  String?   @db.VarChar(255)
   ctaLinkTwo  String?   @db.VarChar(255)
+  website     String    @default("greengrass") @db.VarChar(50)
   isActive    Boolean   @default(true)
   createdAt   DateTime? @default(now())
   updatedAt   DateTime? @updatedAt
@@ -307,12 +311,15 @@ enum DealerStatus {
 
 model PageSeo {
   id             Int      @id @default(autoincrement())
-  pageName       String   @unique @db.VarChar(100) // e.g., 'home', 'shop', 'contact'
+  pageName       String   @db.VarChar(100) // e.g., 'home', 'shop', 'contact'
+  website        String   @default("greengrass") @db.VarChar(50)
   seoTitle       String?  @db.VarChar(255)
   seoDescription String?  @db.Text
   seoKeywords    String?  @db.Text
-  slug           String?  @unique @db.VarChar(255)
+  slug           String?  @db.VarChar(255)
   updatedAt      DateTime @updatedAt
+
+  @@unique([pageName, website])
 }
 
 model ShippingCountry {

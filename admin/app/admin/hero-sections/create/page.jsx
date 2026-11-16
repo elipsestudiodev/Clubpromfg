@@ -1,15 +1,20 @@
 "use client";
 
 import { api, formDataApi } from "@/lib/api";
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect, Suspense } from "react";
 import { toast } from "sonner";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { X, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import LoadingSpinner from "@/components/LoadingSpinner/LoadingSpinner";
 
-export default function HeroSectionForm() {
+function HeroSectionFormContent() {
     const router = useRouter();
+    const searchParams = useSearchParams();
+    const initialWebsite = searchParams.get("website") || "greengrass";
+
     const [form, setForm] = useState({
+        website: initialWebsite,
         title: "",
         description: "",
         ctaTextOne: "",
@@ -19,6 +24,13 @@ export default function HeroSectionForm() {
         imgAlt: "",
         isActive: true,
     });
+
+    useEffect(() => {
+        const queryWebsite = searchParams.get("website");
+        if (queryWebsite) {
+            setForm((prev) => ({ ...prev, website: queryWebsite }));
+        }
+    }, [searchParams]);
 
     const [imageFile, setImageFile] = useState(null);
     const [imagePreview, setImagePreview] = useState(null);
@@ -58,6 +70,7 @@ export default function HeroSectionForm() {
         try {
             setIsSubmitting(true);
             const formData = new FormData();
+            formData.append("website", form.website);
             formData.append("title", form.title);
             formData.append("description", form.description);
             formData.append("ctaTextOne", form.ctaTextOne);
@@ -73,11 +86,11 @@ export default function HeroSectionForm() {
 
             await formDataApi.post("/hero-section/create", formData);
 
-            toast.success("Hero section created successfully");
-            router.push("/admin/hero-sections/list");
+            toast.success("Hero banner created successfully");
+            router.push(`/admin/hero-sections/list?website=${form.website}`);
         } catch (error) {
             console.error(error);
-            toast.error("Failed to create hero section");
+            toast.error("Failed to create hero banner");
         } finally {
             setIsSubmitting(false);
         }
@@ -85,11 +98,28 @@ export default function HeroSectionForm() {
 
     return (
         <div className="max-w-3xl mx-auto bg-white p-6 rounded-2xl shadow-md space-y-8">
-            <h2 className="text-2xl font-semibold">
-                Create Hero Section
-            </h2>
+            <div>
+                <h2 className="text-2xl font-semibold">Create Hero Banner</h2>
+                <p className="text-sm text-gray-500">
+                    Add a new homepage banner slideshow item for Green Grass or Quick Shop
+                </p>
+            </div>
 
             <div className="space-y-5">
+                {/* Target Website Store */}
+                <div>
+                    <label className="block font-medium mb-1 text-sm">Target Website Store *</label>
+                    <select
+                        name="website"
+                        value={form.website}
+                        onChange={handleChange}
+                        className="w-full border rounded-lg p-2.5 bg-gray-50 font-medium focus:ring-2 focus:ring-black outline-none"
+                    >
+                        <option value="greengrass">Green Grass Store (clubpromfg.com/greengrass)</option>
+                        <option value="quickhop">Quick Shop Store (clubpromfg.com/quickhop)</option>
+                    </select>
+                </div>
+
                 {/* Title */}
                 <div>
                     <label className="block font-medium mb-1 text-sm">Title *</label>
@@ -228,9 +258,17 @@ export default function HeroSectionForm() {
                     disabled={isSubmitting}
                     className="w-full bg-black text-white py-6 rounded-lg text-lg font-bold hover:bg-black/90"
                 >
-                    {isSubmitting ? "Creating..." : "Create Hero Section"}
+                    {isSubmitting ? "Creating..." : "Create Hero Banner"}
                 </Button>
             </div>
         </div>
+    );
+}
+
+export default function HeroSectionForm() {
+    return (
+        <Suspense fallback={<LoadingSpinner size="lg" />}>
+            <HeroSectionFormContent />
+        </Suspense>
     );
 }

@@ -23,7 +23,7 @@ export default function HeroSection() {
   useEffect(() => {
     const fetchHeroSections = async () => {
       try {
-        const res = await api.get("/all-hero-sections");
+        const res = await api.get("/all-hero-sections?website=quickhop");
         const activeSlides = res.data.filter(s => s.isActive);
         setHeroSlides(activeSlides.length > 0 ? activeSlides : DEFAULT_SLIDES);
       } catch (error) {

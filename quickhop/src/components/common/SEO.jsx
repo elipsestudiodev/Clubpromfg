@@ -38,7 +38,7 @@ const SEO = ({
         } else if (slug) {
             const fetchSeo = async () => {
                 try {
-                    const res = await fetch(`${BASE_API}/seo/${slug}`);
+                    const res = await fetch(`${BASE_API}/seo/${slug}?website=quickhop`);
                     if (res.ok) {
                         const fetchedData = await res.json();
                         updateMetaTags(fetchedData);

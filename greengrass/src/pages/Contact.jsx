@@ -1,6 +1,7 @@
 // src/pages/Contact.jsx
 import { useState } from 'react';
 import { BASE_URL } from '../utils/api';
+import SEO from '../components/SEO';
 
 export default function Contact() {
   const [formData, setFormData] = useState({
@@ -58,6 +59,7 @@ export default function Contact() {
 
   return (
     <div className="bg-gray-50 flex items-center justify-center py-16 md:py-24 container mx-auto px-8">
+      <SEO slug="contact" />
       <div className="w-full bg-white rounded-2xl shadow-xl overflow-hidden">
         <div className="grid md:grid-cols-2">
           {/* Left - Info / Decoration */}

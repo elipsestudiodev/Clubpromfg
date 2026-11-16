@@ -124,6 +124,7 @@ exports.stripeWebhook = async (req, res) => {
             totalAmount: session.amount_total / 100,
             shipmentCost: shippingCost,
             shipmentStatus: "UNKNOWN",
+            website: session.metadata?.website || "greengrass",
             shipFirstName,
             shipLastName,
             shipAddress1,
@@ -381,6 +382,9 @@ exports.stripeSession = async (req, res) => {
       },
     });
 
+    const website = req.body.website || "greengrass";
+    const siteUrl = website === "quickhop" ? "https://clubpromfg.com/quickhop/" : "https://clubpromfg.com/greengrass/";
+
     const session = await stripe.checkout.sessions.create({
       payment_method_types: ["card"],
       mode: "payment",
@@ -391,6 +395,7 @@ exports.stripeSession = async (req, res) => {
       phone_number_collection: { enabled: true },
       line_items,
       metadata: {
+        website,
         customerId: String(customerId),
         items: JSON.stringify(items.map((item) => ({ id: item.id, qty: item.qty, price: item.price }))),
         shippingCost: shippingCost.toString(),
@@ -399,8 +404,8 @@ exports.stripeSession = async (req, res) => {
         shippingAddress: JSON.stringify(shippingAddress),
         billingAddress: JSON.stringify(billingAddress),
       },
-      success_url: `https://clubpromfg.com/greengrass/`,
-      cancel_url: `https://clubpromfg.com/greengrass/`,
+      success_url: req.body.successUrl || siteUrl,
+      cancel_url: req.body.cancelUrl || siteUrl,
     });
 
     console.log("Computed shipping cost:", shippingCost, "| selected rate:", selectedRate?.servicelevel?.name || "none");
@@ -425,10 +430,12 @@ exports.getOrders = async (req, res) => {
     const limit = parseInt(req.query.limit) || 10;
     const search = req.query.search;
     const status = req.query.status;
+    const website = req.query.website;
     const sort = req.query.sort || "createdAt";
     const order = req.query.order || "desc";
 
     const where = {
+      ...(website && website !== "all" && { website }),
       ...(search && {
         OR: [
           { id: { equals: parseInt(search) || undefined } },

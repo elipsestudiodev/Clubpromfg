@@ -21,6 +21,9 @@ import {
   Building2,
   BellRing,
   UserStar,
+  Store,
+  Globe,
+  SlidersHorizontal,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
@@ -96,25 +99,60 @@ export default function Sidebar() {
       ],
     },
     {
-      section: 'Website Management',
+      section: 'Green Grass Store',
+      items: [
+        {
+          name: 'Green Grass Banners',
+          path: '/admin/hero-sections/list?website=greengrass',
+          icon: PanelTop,
+          subItems: [
+            { name: 'Create Banner', path: '/admin/hero-sections/create?website=greengrass' },
+            { name: 'Banner List', path: '/admin/hero-sections/list?website=greengrass' },
+          ],
+        },
+        {
+          name: 'Green Grass SEO',
+          path: '/admin/seo?website=greengrass',
+          icon: Globe,
+        },
+        {
+          name: 'Dealership Requests',
+          path: '/admin/dealership-requests/list?website=greengrass',
+          icon: UserRoundCog,
+        },
+      ],
+    },
+    {
+      section: 'Quick Shop Store',
+      items: [
+        {
+          name: 'Quick Shop Banners',
+          path: '/admin/hero-sections/list?website=quickhop',
+          icon: PanelTop,
+          subItems: [
+            { name: 'Create Banner', path: '/admin/hero-sections/create?website=quickhop' },
+            { name: 'Banner List', path: '/admin/hero-sections/list?website=quickhop' },
+          ],
+        },
+        {
+          name: 'Quick Shop SEO',
+          path: '/admin/seo?website=quickhop',
+          icon: Globe,
+        },
+        {
+          name: 'Dealership Requests',
+          path: '/admin/dealership-requests/list?website=quickhop',
+          icon: UserRoundCog,
+        },
+      ],
+    },
+    {
+      section: 'General & Warranties',
       items: [
         {
           name: 'Registered Warranty',
           path: '/admin/registered-warranty',
           icon: Package,
-          // subItems: [
-          //   { name: 'Registered Warranty List', path: '/admin/registered-warranty/list' },
-
-          // ],
-        },
-        {
-          name: 'Hero Sections',
-          path: '/admin/hero-sections',
-          icon: Package,
-          subItems: [
-            { name: 'Create Hero Section', path: '/admin/hero-sections/create' },
-            { name: 'Hero Sections List', path: '/admin/hero-sections/list' },
-          ],
         },
         {
           name: 'Stats Cards',
@@ -123,25 +161,6 @@ export default function Sidebar() {
           subItems: [
             { name: 'Create Stats Cards', path: '/admin/stats-cards/create' },
             { name: 'Stats Cards List', path: '/admin/stats-cards/list' },
-          ],
-        },
-        {
-          name: 'SEO Management',
-          path: '/admin/seo',
-          icon: PanelTop,
-        },
-      ]
-    },
-
-    {
-      section: 'Green Grass Management',
-      items: [
-        {
-          name: 'Green Grass Settings',
-          path: '/admin/dealer-settings',
-          icon: UserRoundCog,
-          subItems: [
-            { name: 'Dealership Requests', path: '/admin/dealership-requests/list' },
           ],
         },
       ],

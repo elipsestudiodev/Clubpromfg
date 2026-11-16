@@ -4,19 +4,21 @@ const path = require('path');
 const fs = require('fs');
 
 const getHeroSections = async (req, res) => {
-    const { page = 1, limit = 10, search = '', sort = 'createdAt', order = 'asc' } = req.query;
+    const { page = 1, limit = 10, search = '', sort = 'createdAt', order = 'asc', website } = req.query;
     const pageNum = parseInt(page) || 1;
     const limitNum = parseInt(limit) || 10;
 
     const skip = (pageNum - 1) * limitNum;
     try {
-        const where = search
-            ? {
-                OR: [
-                    { title: { contains: search } },
-                ],
-            }
-            : {};
+        const where = {};
+        if (website && website !== 'all') {
+            where.website = website;
+        }
+        if (search) {
+            where.OR = [
+                { title: { contains: search } },
+            ];
+        }
 
         const [heroSections, total] = await prisma.$transaction([
             prisma.heroSection.findMany({
@@ -60,13 +62,24 @@ const getHeroSectionById = async (req, res) => {
 
 const createHeroSection = async (req, res) => {
     try {
-        const { title, description, ctaTextOne, ctaLinkOne, ctaTextTwo, ctaLinkTwo, imgAlt } = req.body;
+        const { title, description, ctaTextOne, ctaLinkOne, ctaTextTwo, ctaLinkTwo, imgAlt, website = 'greengrass', isActive } = req.body;
         let imageUrl = null;
         if (req.file) {
             imageUrl = `/uploads/hero/${req.file.filename}`;
         }
         const newHeroSection = await prisma.heroSection.create({
-            data: { title, description, ctaTextOne, ctaLinkOne, ctaTextTwo, ctaLinkTwo, imageUrl, imgAlt },
+            data: {
+                title,
+                description,
+                ctaTextOne,
+                ctaLinkOne,
+                ctaTextTwo,
+                ctaLinkTwo,
+                imageUrl,
+                imgAlt,
+                website: website || 'greengrass',
+                isActive: isActive !== undefined ? (isActive === 'true' || isActive === true) : true,
+            },
         });
         res.status(201).json({ heroSection: newHeroSection, message: 'Hero section created successfully' });
     }
@@ -80,7 +93,7 @@ const updateHeroSection = async (req, res) => {
 
     try {
         const { id } = req.params;
-        const { title, description, ctaTextOne, ctaLinkOne, ctaTextTwo, ctaLinkTwo, imgAlt } = req.body;
+        const { title, description, ctaTextOne, ctaLinkOne, ctaTextTwo, ctaLinkTwo, imgAlt, website, isActive } = req.body;
 
         const existingHero = await prisma.heroSection.findUnique({
             where: { id: parseInt(id) }
@@ -102,9 +115,13 @@ const updateHeroSection = async (req, res) => {
             imageUrl = `/uploads/hero/${req.file.filename}`;
         }
 
+        const updateData = { title, description, ctaTextOne, ctaLinkOne, ctaTextTwo, ctaLinkTwo, imageUrl, imgAlt };
+        if (website) updateData.website = website;
+        if (isActive !== undefined) updateData.isActive = (isActive === 'true' || isActive === true);
+
         const updatedHeroSection = await prisma.heroSection.update({
             where: { id: parseInt(id) },
-            data: { title, description, ctaTextOne, ctaLinkOne, ctaTextTwo, ctaLinkTwo, imageUrl, imgAlt },
+            data: updateData,
         });
         res.status(200).json({ heroSection: updatedHeroSection, message: 'Hero section updated successfully' });
     }
@@ -145,8 +162,13 @@ const bulkDeleteHeroSections = async (req, res) => {
 
 const listHeroSections = async (req, res) => {
     try {
+        const { website } = req.query;
+        const where = { isActive: true };
+        if (website && website !== 'all') {
+            where.website = website;
+        }
         const heroSections = await prisma.heroSection.findMany({
-            where: { isActive: true },
+            where,
             orderBy: { createdAt: 'asc' },
         });
         res.status(200).json({ data: heroSections });

@@ -134,6 +134,8 @@ const DealerRegistration = () => {
         }
       });
 
+      formDataObj.append("website", "greengrass");
+
       const res = await fetch(
         `${BASE_URL}/dealer-registration`,
         {

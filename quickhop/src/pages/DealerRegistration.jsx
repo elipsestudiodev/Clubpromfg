@@ -135,6 +135,8 @@ const DealerRegistration = () => {
       }
     });
 
+    formDataObj.append("website", "quickhop");
+
     const res = await fetch(
       `${BASE_API}/dealer-registration`,
       

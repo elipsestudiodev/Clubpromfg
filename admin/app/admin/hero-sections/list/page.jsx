@@ -1,7 +1,7 @@
 "use client";
 
-import { useState, useEffect } from "react";
-import { useRouter } from "next/navigation";
+import { useState, useEffect, Suspense } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import api from "@/lib/api";
 import { toast } from "sonner";
@@ -32,9 +32,12 @@ import {
     DialogFooter,
 } from "@/components/ui/dialog";
 
-export default function HeroSectionList() {
+function HeroSectionListContent() {
     const router = useRouter();
+    const searchParams = useSearchParams();
+    const initialWebsite = searchParams.get("website") || "all";
 
+    const [websiteFilter, setWebsiteFilter] = useState(initialWebsite);
     const [heroes, setHeroes] = useState([]);
     const [selectedIds, setSelectedIds] = useState([]);
     const [loading, setLoading] = useState(true);
@@ -49,13 +52,24 @@ export default function HeroSectionList() {
 
     const [search, setSearch] = useState("");
 
+    // Keep filter in sync if query param changes
+    useEffect(() => {
+        const queryWebsite = searchParams.get("website");
+        if (queryWebsite) {
+            setWebsiteFilter(queryWebsite);
+            setPage(1);
+        }
+    }, [searchParams]);
+
     /* ---------------- FETCH ---------------- */
     const fetchHeroes = async () => {
         try {
             setLoading(true);
-            const res = await api.get("/hero-section/list", {
-                params: { page, limit, search, sort: "createdAt", order: "desc" },
-            });
+            const params = { page, limit, search, sort: "createdAt", order: "desc" };
+            if (websiteFilter && websiteFilter !== "all") {
+                params.website = websiteFilter;
+            }
+            const res = await api.get("/hero-section/list", { params });
 
             setHeroes(res.data.data || []);
             setMeta({
@@ -71,7 +85,7 @@ export default function HeroSectionList() {
 
     useEffect(() => {
         fetchHeroes();
-    }, [page, limit, search, refresh]);
+    }, [page, limit, search, refresh, websiteFilter]);
 
     /* ---------------- ACTIONS ---------------- */
     const handleView = (id) => {
@@ -102,10 +116,13 @@ export default function HeroSectionList() {
         }
     };
 
-    /* ---------------- SELECTION ---------------- */
+    /* ---------------- CHECKBOX LOGIC ---------------- */
     const toggleAll = (checked) => {
-        const value = checked === true;
-        setSelectedIds(value ? heroes.map((h) => h.id) : []);
+        if (checked) {
+            setSelectedIds(heroes.map((h) => h.id));
+        } else {
+            setSelectedIds([]);
+        }
     };
 
     const toggleOne = (id, checked) => {
@@ -118,11 +135,52 @@ export default function HeroSectionList() {
     return (
         <div className="space-y-6 p-4">
             {/* Header */}
-            <div className="flex justify-between items-center">
-                <h2 className="text-2xl font-bold">Hero Sections</h2>
-                <Button onClick={() => router.push("/admin/hero-sections/create")}>
-                    Add Hero Section
+            <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+                <div>
+                    <h2 className="text-2xl font-bold">Hero Banners Management</h2>
+                    <p className="text-sm text-gray-500">
+                        Manage homepage hero slideshow banners for Green Grass and Quick Shop
+                    </p>
+                </div>
+                <Button onClick={() => router.push(websiteFilter !== "all" ? `/admin/hero-sections/create?website=${websiteFilter}` : "/admin/hero-sections/create")}>
+                    Add New Banner
                 </Button>
+            </div>
+
+            {/* Store Selection Tabs */}
+            <div className="flex border-b border-gray-200 gap-2">
+                <button
+                    onClick={() => { setWebsiteFilter("all"); setPage(1); }}
+                    className={`py-2 px-4 font-medium text-sm border-b-2 transition-colors ${
+                        websiteFilter === "all"
+                            ? "border-blue-600 text-blue-600 font-semibold"
+                            : "border-transparent text-gray-500 hover:text-gray-700"
+                    }`}
+                >
+                    All Banners
+                </button>
+                <button
+                    onClick={() => { setWebsiteFilter("greengrass"); setPage(1); }}
+                    className={`py-2 px-4 font-medium text-sm border-b-2 transition-colors flex items-center gap-2 ${
+                        websiteFilter === "greengrass"
+                            ? "border-emerald-600 text-emerald-700 font-semibold"
+                            : "border-transparent text-gray-500 hover:text-gray-700"
+                    }`}
+                >
+                    <span className="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
+                    Green Grass Store
+                </button>
+                <button
+                    onClick={() => { setWebsiteFilter("quickhop"); setPage(1); }}
+                    className={`py-2 px-4 font-medium text-sm border-b-2 transition-colors flex items-center gap-2 ${
+                        websiteFilter === "quickhop"
+                            ? "border-amber-500 text-amber-700 font-semibold"
+                            : "border-transparent text-gray-500 hover:text-gray-700"
+                    }`}
+                >
+                    <span className="w-2.5 h-2.5 rounded-full bg-amber-500"></span>
+                    Quick Shop Store
+                </button>
             </div>
 
             {/* Search */}
@@ -162,6 +220,7 @@ export default function HeroSectionList() {
                                     />
                                 </TableHead>
                                 <TableHead>ID</TableHead>
+                                <TableHead>Website</TableHead>
                                 <TableHead>Title</TableHead>
                                 <TableHead>Active</TableHead>
                                 <TableHead>Created</TableHead>
@@ -172,9 +231,9 @@ export default function HeroSectionList() {
                         <TableBody>
                             {heroes.length === 0 ? (
                                 <TableRow>
-                                    <TableCell colSpan={6} className="text-center py-12">
+                                    <TableCell colSpan={7} className="text-center py-12">
                                         <AlertCircle className="mx-auto mb-2 text-gray-400" />
-                                        No hero sections found
+                                        No hero banners found for this website selection
                                     </TableCell>
                                 </TableRow>
                             ) : (
@@ -189,7 +248,18 @@ export default function HeroSectionList() {
                                             />
                                         </TableCell>
                                         <TableCell>{hero.id}</TableCell>
-                                        <TableCell>{hero.title}</TableCell>
+                                        <TableCell>
+                                            <span
+                                                className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold ${
+                                                    hero.website === "quickhop"
+                                                        ? "bg-amber-100 text-amber-800 border border-amber-300"
+                                                        : "bg-emerald-100 text-emerald-800 border border-emerald-300"
+                                                }`}
+                                            >
+                                                {hero.website === "quickhop" ? "Quick Shop" : "Green Grass"}
+                                            </span>
+                                        </TableCell>
+                                        <TableCell className="font-medium">{hero.title}</TableCell>
                                         <TableCell>
                                             {hero.isActive ? "✅ Active" : "❌ Inactive"}
                                         </TableCell>
@@ -228,8 +298,8 @@ export default function HeroSectionList() {
 
                     {/* Pagination */}
                     <div className="flex justify-between items-center mt-6">
-                        <p className="text-sm">
-                            Page {page} of {meta.totalPages}
+                        <p className="text-sm text-gray-600">
+                            Page {page} of {meta.totalPages} (Total {meta.total})
                         </p>
                         {(page > 1 || page < meta.totalPages) && (
                             <div className="flex gap-2">
@@ -261,13 +331,14 @@ export default function HeroSectionList() {
                     <DialogHeader>
                         <DialogTitle>Confirm Delete</DialogTitle>
                         <DialogDescription>
-                            This action cannot be undone.
+                            This action cannot be undone. Are you sure you want to delete the selected banner(s)?
                         </DialogDescription>
                     </DialogHeader>
                     <DialogFooter>
                         <Button
                             variant="outline"
                             onClick={() => setConfirmOpen(false)}
+                            disabled={actionLoading}
                         >
                             Cancel
                         </Button>
@@ -282,5 +353,13 @@ export default function HeroSectionList() {
                 </DialogContent>
             </Dialog>
         </div>
+    );
+}
+
+export default function HeroSectionList() {
+    return (
+        <Suspense fallback={<LoadingSpinner size="lg" />}>
+            <HeroSectionListContent />
+        </Suspense>
     );
 }
