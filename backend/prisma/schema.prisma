@@ -332,3 +332,26 @@ model ShippingCountry {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 }
+
+model FishbowlSession {
+  id        Int      @id
+  token     String?  @db.Text
+  sessionId String?  @map("session_id") @db.VarChar(255)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at")
+
+  @@map("fishbowl_session")
+}
+
+model ShippingSettings {
+  id            Int      @id
+  carrierMode   String   @default("FEDEX") @map("carrier_mode") @db.VarChar(50)
+  markupPercent Decimal  @default(0.00) @map("markup_percent") @db.Decimal(5, 2)
+  handlingFee   Decimal  @default(0.00) @map("handling_fee") @db.Decimal(10, 2)
+  nyOrigin      Json?    @map("ny_origin")
+  drOrigin      Json?    @map("dr_origin")
+  boxVariants   Json?    @map("box_variants")
+  updatedAt     DateTime @default(now()) @updatedAt @map("updated_at")
+
+  @@map("shipping_settings")
+}
+
