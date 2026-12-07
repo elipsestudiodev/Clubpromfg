@@ -388,9 +388,6 @@ class FishbowlService {
       const shipToZip = clean(shippingAddress.zip || order.shipZip || customer.commercialZip || customer.billingZip || '');
       const shipToCountry = clean(shippingAddress.country || order.shipCountry || customer.commercialCountry || customer.billingCountry || 'US');
 
-      // Fishbowl Sales Order CSV format (Flag-based: "SO" for header, "Item" for items)
-      const rows = [];
-
       // Carrier & Service detection: UPS or FedEx
       const svcRaw = String(shippingAddress.shippingServiceName || order.serviceLevel || order.shippingServiceName || '').trim();
       const carrierHint = String(shippingAddress.carrier || order.carrier || '').trim().toLowerCase();
@@ -438,16 +435,8 @@ class FishbowlService {
         }
       }
 
-      // 1. Order Header Row (Flag: "SO")
-      // Columns: Flag,SONum,Status,CustomerName,CustomerContact,BillToName,BillToAddress,BillToCity,BillToState,BillToZip,BillToCountry,ShipToName,ShipToAddress,ShipToCity,ShipToState,ShipToZip,ShipToCountry,ShipToResidential,CarrierName,TaxRateName,Priority,CustomerPO,VendorPO,Date,Salesman,ShippingTerms,PaymentTerms,FOB,Note,LocationGroup
-      const customerPO = clean(order.transactionId ? `Txn: ${order.transactionId}` : 'Website Order');
-      rows.push(
-        `"SO","${soNum}","20","${customerName}","","${billToName}","${billToAddress}","${billToCity}","${billToState}","${billToZip}","${billToCountry}","${shipToName}","${shipToAddress}","${shipToCity}","${shipToState}","${shipToZip}","${shipToCountry}","false","${clean(carrierName)}","None","30","${customerPO}","","${fbDateStr}","Stevep","Prepaid & Billed","CREDIT CARD","Origin","Paid via Credit Card (Website)","NY"`
-      );
-
-      // 2. Line Item Rows (Flag: "Item")
-      // Fishbowl format: Flag,SOItemTypeID,ProductNumber,ProductDescription,ProductQuantity,UOM,ProductPrice,Taxable
-      // SOItemTypeID: 10 = Sale, 11 = Misc. Sale, 60 = Shipping
+      // 1. Resolve products & warehouse LocationGroup (NY vs DR) for each line item
+      const resolvedItems = [];
       for (const item of items) {
         const product = await prisma.product.findUnique({
           where: { id: Number(item.id || item.productId) },
@@ -466,48 +455,117 @@ class FishbowlService {
           });
         }
 
-        const itemName = clean(product.name);
-        const qty = item.qty || item.quantity || 1;
+        const qty = Number(item.qty || item.quantity || 1);
         const price = Number(item.price || item.priceAtOrder || product.regularPrice).toFixed(2);
 
-        rows.push(
-          `"Item","10","${clean(partNumber)}","${itemName}","${qty}","ea","${price}","false"`
-        );
+        // Determine target Fishbowl LocationGroup (Priority 1: NY, Priority 2: DR)
+        let targetLocationGroup = 'NY';
+        try {
+          const locStock = await this.getPartStockByLocation(partNumber);
+          const nyAvail = locStock.ny ?? 0;
+          const drAvail = locStock.dr ?? 0;
+          if (nyAvail >= qty) {
+            targetLocationGroup = locStock.nyLocName || 'NY';
+          } else if (drAvail >= qty) {
+            targetLocationGroup = locStock.drLocName || 'DR';
+          } else if (nyAvail > 0) {
+            targetLocationGroup = locStock.nyLocName || 'NY';
+          } else if (drAvail > 0) {
+            targetLocationGroup = locStock.drLocName || 'DR';
+          } else if (locStock.defaultLocationGroup) {
+            targetLocationGroup = locStock.defaultLocationGroup;
+          }
+          console.log(
+            `[Fishbowl] Part "${partNumber}" (qty ${qty}) stock check -> NY: ${nyAvail}, DR: ${drAvail} => Routed to LocationGroup: "${targetLocationGroup}"`
+          );
+        } catch (locErr) {
+          console.warn(`[Fishbowl] Location routing fallback to NY for "${partNumber}":`, locErr.message);
+        }
+
+        resolvedItems.push({
+          product,
+          partNumber,
+          itemName: clean(product.name),
+          qty,
+          price,
+          locationGroup: targetLocationGroup,
+        });
       }
 
-      // 3. Shipping Charge Line Item (matches Fishbowl's standard 'Shipping' product)
-      const shipmentCostNum = parseFloat(order.shipmentCost || 0);
-      if (shipmentCostNum > 0) {
-        const shipCost = shipmentCostNum.toFixed(2);
-        // Default to 'Shipping' product (SOItemTypeID 60: Shipping) to match Fishbowl standard setup
-        const shipProduct = clean(process.env.FISHBOWL_SHIPPING_PRODUCT || 'Shipping');
-        const cleanSvcTitle = svcRaw ? svcRaw.replace(/®/g, '').trim() : '';
-        const shipDesc = clean(`Shipping & Handling${cleanSvcTitle ? ` - ${cleanSvcTitle}` : ''}`);
-        rows.push(
-          `"Item","60","${shipProduct}","${shipDesc}","1","ea","${shipCost}","false"`
-        );
-      }
-
-      if (rows.length <= 1) {
+      if (resolvedItems.length === 0) {
         console.warn('[Fishbowl] No line items found for order:', order.id);
         return null;
       }
 
-      const soCSV = rows.join('\n');
-      console.log(`[Fishbowl] Sending Sales Order CSV to Fishbowl:\n${soCSV}`);
+      // Group items by Fishbowl LocationGroup (single SO if all same location; split SOs if mixed NY + DR)
+      const itemsByLocation = new Map();
+      for (const rItem of resolvedItems) {
+        const lg = rItem.locationGroup || 'NY';
+        if (!itemsByLocation.has(lg)) itemsByLocation.set(lg, []);
+        itemsByLocation.get(lg).push(rItem);
+      }
 
-      await this.importSalesOrder(soCSV);
+      const locationEntries = Array.from(itemsByLocation.entries());
+      const isSplitLocationOrder = locationEntries.length > 1;
+      const createdSoNumbers = [];
 
-      // Update Order record with Fishbowl SO number
+      const customerPO = clean(order.transactionId ? `Txn: ${order.transactionId}` : 'Website Order');
+      const shipmentCostNum = parseFloat(order.shipmentCost || 0);
+      const shipProduct = clean(process.env.FISHBOWL_SHIPPING_PRODUCT || 'Shipping');
+      const cleanSvcTitle = svcRaw ? svcRaw.replace(/®/g, '').trim() : '';
+      const shipDesc = clean(`Shipping & Handling${cleanSvcTitle ? ` - ${cleanSvcTitle}` : ''}`);
+
+      for (let idx = 0; idx < locationEntries.length; idx++) {
+        const [locGroup, locItems] = locationEntries[idx];
+        const isDR = String(locGroup).toUpperCase().includes('DR') || String(locGroup).toUpperCase().includes('DOMINICAN');
+        const currentSoNum = isSplitLocationOrder && idx > 0 ? `${soNum}-${clean(locGroup)}` : soNum;
+        const soNote = isDR
+          ? 'Paid via Credit Card (Website - DR Warehouse)'
+          : 'Paid via Credit Card (Website)';
+
+        const rows = [];
+        // 1. Order Header Row (Flag: "SO")
+        // Columns: Flag,SONum,Status,CustomerName,CustomerContact,BillToName,BillToAddress,BillToCity,BillToState,BillToZip,BillToCountry,ShipToName,ShipToAddress,ShipToCity,ShipToState,ShipToZip,ShipToCountry,ShipToResidential,CarrierName,TaxRateName,Priority,CustomerPO,VendorPO,Date,Salesman,ShippingTerms,PaymentTerms,FOB,Note,LocationGroup
+        rows.push(
+          `"SO","${currentSoNum}","20","${customerName}","","${billToName}","${billToAddress}","${billToCity}","${billToState}","${billToZip}","${billToCountry}","${shipToName}","${shipToAddress}","${shipToCity}","${shipToState}","${shipToZip}","${shipToCountry}","false","${clean(carrierName)}","None","30","${customerPO}","","${fbDateStr}","Stevep","Prepaid & Billed","CREDIT CARD","Origin","${soNote}","${clean(locGroup)}"`
+        );
+
+        // 2. Line Item Rows (Flag: "Item")
+        // Fishbowl format: Flag,SOItemTypeID,ProductNumber,ProductDescription,ProductQuantity,UOM,ProductPrice,Taxable
+        // SOItemTypeID: 10 = Sale, 11 = Misc. Sale, 60 = Shipping
+        for (const rItem of locItems) {
+          rows.push(
+            `"Item","10","${clean(rItem.partNumber)}","${rItem.itemName}","${rItem.qty}","ea","${rItem.price}","false"`
+          );
+        }
+
+        // 3. Shipping Charge Line Item (attached to primary SO)
+        if (idx === 0 && shipmentCostNum > 0) {
+          const shipCost = shipmentCostNum.toFixed(2);
+          rows.push(
+            `"Item","60","${shipProduct}","${shipDesc}","1","ea","${shipCost}","false"`
+          );
+        }
+
+        const soCSV = rows.join('\n');
+        console.log(`[Fishbowl] Sending Sales Order CSV to Fishbowl (LocationGroup: ${locGroup}):\n${soCSV}`);
+
+        await this.importSalesOrder(soCSV);
+        createdSoNumbers.push(currentSoNum);
+        console.log(`[Fishbowl] Sales Order ${currentSoNum} successfully created in Fishbowl under LocationGroup "${locGroup}"!`);
+      }
+
+      const savedSoString = createdSoNumbers.join(', ');
+
+      // Update Order record with Fishbowl SO number(s)
       await prisma.order.update({
         where: { id: order.id },
-        data: { fishbowlSalesOrderNumber: soNum },
+        data: { fishbowlSalesOrderNumber: savedSoString },
       });
 
-      console.log(`[Fishbowl] Sales Order ${soNum} successfully created in Fishbowl!`);
-      console.log(`[Fishbowl] Payment Terms set to CREDIT CARD for ${soNum} (Online Txn: ${order.transactionId || 'PAID'})`);
+      console.log(`[Fishbowl] Payment Terms set to CREDIT CARD for ${savedSoString} (Online Txn: ${order.transactionId || 'PAID'})`);
       console.log('========== [FISHBOWL] End ==========\n');
-      return soNum;
+      return savedSoString;
     } catch (err) {
       console.error(`[Fishbowl Order Sync Failed for #${order.id}]:`, err.response?.data || err.message);
       // Non-fatal: does not block order completion
@@ -639,7 +697,10 @@ class FishbowlService {
       const rows = await this.request('GET', '/api/data-query', sql, { contentType: 'text/plain' });
       let nyAvailable = 0;
       let drAvailable = 0;
+      let nyLocName = 'NY';
+      let drLocName = 'DR';
       let found = false;
+      const breakdown = [];
 
       for (const r of rows || []) {
         found = true;
@@ -648,15 +709,38 @@ class FishbowlService {
         const notAvailable = Number(r.notAvailable || 0);
         const avail = Math.max(0, Math.floor(onHand - allocated - notAvailable));
 
-        const loc = String(r.locGroup || '').toUpperCase();
+        const rawLoc = String(r.locGroup || '').trim();
+        const loc = rawLoc.toUpperCase();
+        if (rawLoc && rawLoc !== 'Default') {
+          breakdown.push({
+            locationGroup: rawLoc,
+            onHand,
+            allocated,
+            available: avail,
+          });
+        }
+
         if (loc.includes('DR') || loc.includes('DOMINICAN')) {
           drAvailable += avail;
+          if (rawLoc) drLocName = rawLoc;
         } else {
           nyAvailable += avail;
+          if (rawLoc && rawLoc !== 'Default' && loc === 'NY') nyLocName = rawLoc;
         }
       }
 
-      return found ? { ny: nyAvailable, dr: drAvailable } : { ny: null, dr: null };
+      let defaultLocationGroup = 'NY';
+      if (nyAvailable > 0) {
+        defaultLocationGroup = nyLocName;
+      } else if (drAvailable > 0) {
+        defaultLocationGroup = drLocName;
+      } else if (breakdown.length === 1) {
+        defaultLocationGroup = breakdown[0].locationGroup;
+      }
+
+      return found
+        ? { ny: nyAvailable, dr: drAvailable, nyLocName, drLocName, defaultLocationGroup, breakdown }
+        : { ny: null, dr: null, nyLocName: 'NY', drLocName: 'DR', defaultLocationGroup: 'NY', breakdown: [] };
     } catch (err) {
       console.warn(`[Fishbowl] Location stock check failed for "${partNumber}":`, err.message);
       return { ny: null, dr: null };
@@ -708,6 +792,19 @@ class FishbowlService {
       const notAvailable = Number(row.notAvailable || 0);
       const available = Math.max(0, Math.floor(onHand - allocated - notAvailable));
 
+      // Fetch per-warehouse location breakdown (NY vs DR)
+      const locStock = await this.getPartStockByLocation(cleanNum);
+      const nyStock = locStock.ny ?? 0;
+      const drStock = locStock.dr ?? 0;
+      let primaryLocation = 'NY';
+      if (nyStock > 0 && drStock > 0) {
+        primaryLocation = 'NY & DR';
+      } else if (drStock > 0) {
+        primaryLocation = locStock.drLocName || 'DR';
+      } else if (locStock.defaultLocationGroup) {
+        primaryLocation = locStock.defaultLocationGroup;
+      }
+
       return {
         sku: row.num,
         name: row.description || row.num,
@@ -720,6 +817,12 @@ class FishbowlService {
         lengthIn: row.length ? Number(row.length) : 0,
         widthIn: row.width ? Number(row.width) : 0,
         heightIn: row.height ? Number(row.height) : 0,
+        locations: {
+          ny: nyStock,
+          dr: drStock,
+        },
+        primaryLocation,
+        locationBreakdown: locStock.breakdown || [],
       };
     } catch (err) {
       console.error(`[Fishbowl] Failed to fetch full details for "${partNumber}":`, err.message);
@@ -756,12 +859,17 @@ class FishbowlService {
       const soNumMap = new Map();
       const soNumList = [];
       for (const ord of pendingOrders) {
-        const soNum = ord.fishbowlSalesOrderNumber || `#${ord.id}`;
-        soNumList.push(soNum);
-        soNumMap.set(soNum, ord);
-        // Also map without '#' just in case
-        if (soNum.startsWith('#')) {
-          soNumMap.set(soNum.slice(1), ord);
+        const rawSoNums = (ord.fishbowlSalesOrderNumber || `#${ord.id}`)
+          .split(',')
+          .map((s) => s.trim())
+          .filter(Boolean);
+        for (const soNum of rawSoNums) {
+          soNumList.push(soNum);
+          soNumMap.set(soNum, ord);
+          // Also map without '#' just in case
+          if (soNum.startsWith('#')) {
+            soNumMap.set(soNum.slice(1), ord);
+          }
         }
       }
 
