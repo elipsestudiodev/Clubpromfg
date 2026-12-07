@@ -525,9 +525,9 @@ class FishbowlService {
 
         const rows = [];
         // 1. Order Header Row (Flag: "SO")
-        // Columns: Flag,SONum,Status,CustomerName,CustomerContact,BillToName,BillToAddress,BillToCity,BillToState,BillToZip,BillToCountry,ShipToName,ShipToAddress,ShipToCity,ShipToState,ShipToZip,ShipToCountry,ShipToResidential,CarrierName,TaxRateName,Priority,CustomerPO,VendorPO,Date,Salesman,ShippingTerms,PaymentTerms,FOB,Note,LocationGroup
+        // Columns: Flag,SONum,Status,CustomerName,CustomerContact,BillToName,BillToAddress,BillToCity,BillToState,BillToZip,BillToCountry,ShipToName,ShipToAddress,ShipToCity,ShipToState,ShipToZip,ShipToCountry,ShipToResidential,CarrierName,TaxRateName,Priority,CustomerPO,VendorPO,Date,Salesman,ShippingTerms,PaymentTerms,FOB,Note,QuickBooksClassName,LocationGroupName
         rows.push(
-          `"SO","${currentSoNum}","20","${customerName}","","${billToName}","${billToAddress}","${billToCity}","${billToState}","${billToZip}","${billToCountry}","${shipToName}","${shipToAddress}","${shipToCity}","${shipToState}","${shipToZip}","${shipToCountry}","false","${clean(carrierName)}","None","30","${customerPO}","","${fbDateStr}","Stevep","Prepaid & Billed","CREDIT CARD","Origin","${soNote}","${clean(locGroup)}"`
+          `"SO","${currentSoNum}","20","${customerName}","","${billToName}","${billToAddress}","${billToCity}","${billToState}","${billToZip}","${billToCountry}","${shipToName}","${shipToAddress}","${shipToCity}","${shipToState}","${shipToZip}","${shipToCountry}","false","${clean(carrierName)}","None","30","${customerPO}","","${fbDateStr}","Stevep","Prepaid & Billed","CREDIT CARD","Origin","${soNote}","","${clean(locGroup)}"`
         );
 
         // 2. Line Item Rows (Flag: "Item")
