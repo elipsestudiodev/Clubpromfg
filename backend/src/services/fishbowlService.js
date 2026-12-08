@@ -328,37 +328,6 @@ class FishbowlService {
     });
   }
 
-  async syncCartCoverSalesOrder(order, items) {
-    if (!this.isConfigured()) return null;
-    if (order.fishbowlSalesOrderNumber) return order.fishbowlSalesOrderNumber;
-
-    const clean = (value) => String(value || '').replace(/"/g, '""').trim();
-    const brandName = 'Cart Covers';
-    const customer = order.customer || {};
-    const shipping = order.shippingAddress || {};
-    const soNum = `CC-${order.orderNumber}`;
-    const date = this._formatFBDate(order.createdAt);
-    const rows = [];
-
-    rows.push(`"SO","${clean(soNum)}","20","${clean(customer.name)}","","${clean(customer.name)}","${clean(shipping.line1)}","${clean(shipping.city)}","${clean(shipping.state)}","${clean(shipping.zip)}","${clean(shipping.country || 'US')}","${clean(customer.name)}","${clean(shipping.line1)}","${clean(shipping.city)}","${clean(shipping.state)}","${clean(shipping.zip)}","${clean(shipping.country || 'US')}","false","Fedex","None","30","${brandName} ${clean(order.orderNumber)}","","${date}","Stevep","Prepaid & Billed","CREDIT CARD","Origin","${brandName} order","NY"`);
-
-    let lineCount = 0;
-    for (const item of items || []) {
-      const partNumber = clean(item.fishbowlPartNumber || item.sku);
-      if (!partNumber) continue;
-      rows.push(`"Item","10","${partNumber}","${clean(item.name)}","${Number(item.quantity || 1)}","ea","${Number(item.price || 0).toFixed(2)}","false"`);
-      lineCount++;
-    }
-
-    if (Number(order.shipping || 0) > 0) {
-      rows.push(`"Item","60","${clean(process.env.FISHBOWL_SHIPPING_PRODUCT || 'Shipping')}","Shipping & Handling","1","ea","${Number(order.shipping).toFixed(2)}","false"`);
-    }
-    if (!lineCount) throw new Error('Cart Cover order has no Fishbowl/SKU mapped line items');
-
-    await this.importSalesOrder(rows.join('\n'));
-    return soNum;
-  }
-
   /**
    * Generates and imports a complete Sales Order into Fishbowl.
    * Includes Ship-To and Bill-To addresses so FedEx Ship Manager and UPS WorldShip

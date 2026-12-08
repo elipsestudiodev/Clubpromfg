@@ -3,19 +3,14 @@ const crypto = require("crypto");
 
 // Sends the finalized order payload to ClubPro's (Larimar Logistics WMS) webhook,
 // signed with HMAC-SHA256 as agreed with the client.
-async function sendOrderWebhook(payload, brand = "ClubPro") {
-  const isCartCover = brand === "Cart Covers";
-  const url = isCartCover
-    ? (process.env.CART_COVER_WEBHOOK_URL || process.env.CLUBPRO_WEBHOOK_URL)
-    : process.env.CLUBPRO_WEBHOOK_URL;
-  const secret = isCartCover
-    ? (process.env.CART_COVER_WEBHOOK_SECRET || process.env.CLUBPRO_WEBHOOK_SECRET)
-    : process.env.CLUBPRO_WEBHOOK_SECRET;
+async function sendClubProOrderWebhook(payload) {
+  const url = process.env.CLUBPRO_WEBHOOK_URL;
+  const secret = process.env.CLUBPRO_WEBHOOK_SECRET;
 
-  console.log(`\n========== [${brand.toUpperCase()} WEBHOOK] Sending order ==========`);
+  console.log("\n========== [CLUBPRO WEBHOOK] Sending order ==========");
 
   if (!url || !secret) {
-    console.error(`[${brand} Webhook] Skipped: middleware URL/secret missing in .env`);
+    console.error("[ClubPro Webhook] Skipped: CLUBPRO_WEBHOOK_URL / CLUBPRO_WEBHOOK_SECRET missing in .env");
     return;
   }
 
@@ -46,19 +41,7 @@ async function sendOrderWebhook(payload, brand = "ClubPro") {
     );
   }
 
-  console.log(`========== [${brand.toUpperCase()} WEBHOOK] End ==========`);
+  console.log("========== [CLUBPRO WEBHOOK] End ==========\n");
 }
 
-async function sendClubProOrderWebhook(payload) {
-  return sendOrderWebhook(payload, "ClubPro");
-}
-
-async function sendCartCoverOrderWebhook(payload) {
-  return sendOrderWebhook({
-    brand: "Cart Covers",
-    source: "cartcover",
-    ...payload,
-  }, "Cart Covers");
-}
-
-module.exports = { sendClubProOrderWebhook, sendCartCoverOrderWebhook };
+module.exports = { sendClubProOrderWebhook };
