@@ -5,12 +5,8 @@ require("dotenv").config();
 
 const { PrismaClient } = require("@prisma/client");
 const prisma = new PrismaClient();
-const cartCoverApp = require("./src/cartCover/app");
-const cartCoverDb = require("./src/cartCover/db");
-const cartCoverEnv = require("./src/cartCover/config/env");
 
 const app = express();
-let cartCoverReady = false;
 
 app.post(
   '/api/stripe/webhook',
@@ -89,15 +85,6 @@ const corsOptions = {
 
 app.use(cors()); // This enables CORS with default settings (allows all origins)app.use(express.json());
 app.use(express.json({ limit: "20mb" }));
-app.use((req, res, next) => {
-  const isCartCoverApi = req.path.startsWith("/api/") && req.get("x-requested-with") === "cartcovers";
-  const isCartCoverUpload = /^\/uploads\/(?:\d+|[a-f\d]{24})(?:\.(?:mp4|webm))?$/i.test(req.path);
-  if (!isCartCoverApi && !isCartCoverUpload) return next();
-  if (!cartCoverReady) {
-    return res.status(503).json({ error: "Cart Covers is starting. Please try again shortly." });
-  }
-  return cartCoverApp(req, res, next);
-});
 app.get("/", (req, res) => {
   res.status(200).json({ status: "success", message: "Server is running!!" });
 });
@@ -141,17 +128,6 @@ app.listen(PORT, () => {
   console.log(`Server running on port ${PORT}`);
   startInventorySyncJob();
 });
-
-cartCoverDb.connect()
-  .then(async () => {
-    if (cartCoverEnv.seedOnStart) await require("./src/cartCover/scripts/seed").run();
-    cartCoverReady = true;
-    console.log("Cart Covers backend ready");
-  })
-  .catch((error) => {
-    cartCoverReady = false;
-    console.error("Cart Covers database startup failed:", error.message);
-  });
 
 process.on("SIGTERM", () => {
   console.log("Shutting down server...");
