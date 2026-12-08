@@ -13,10 +13,10 @@ const transporter = nodemailer.createTransport({
   },
 });
 
-const sendEmail = async ({ to, subject, html }) => {
+const sendEmail = async ({ to, subject, html, fromName = "GreenGrass" }) => {
   try {
     const info = await transporter.sendMail({
-      from: `"GreenGrass" <${process.env.FROM_EMAIL}>`,
+      from: `"${fromName}" <${process.env.FROM_EMAIL}>`,
       to,
       subject,
       html,
@@ -26,6 +26,46 @@ const sendEmail = async ({ to, subject, html }) => {
     console.error(`Email send failed to ${to}:`, err.message);
     throw err;
   }
+};
+
+const escapeHtml = (value) => String(value ?? "").replace(/[&<>"']/g, (char) => ({
+  "&": "&amp;",
+  "<": "&lt;",
+  ">": "&gt;",
+  '"': "&quot;",
+  "'": "&#39;",
+}[char]));
+
+const sendCartCoverOrderRequestEmail = async (order) => {
+  const customer = order.customer || {};
+  const orderNumber = escapeHtml(order.orderNumber);
+  const items = (order.items || []).map((item) => `
+    <tr>
+      <td style="padding:8px 0;border-bottom:1px solid #e5e7eb">${escapeHtml(item.name)}</td>
+      <td style="padding:8px;text-align:center;border-bottom:1px solid #e5e7eb">${Number(item.quantity || 0)}</td>
+      <td style="padding:8px;text-align:right;border-bottom:1px solid #e5e7eb">$${Number(item.price || 0).toFixed(2)}</td>
+    </tr>
+  `).join("");
+  const html = `
+    <div style="font-family:Arial,sans-serif;color:#17221e;max-width:600px;margin:auto">
+      <h1 style="color:#176b55">Cart Covers</h1>
+      <h2>We received your order request</h2>
+      <p>Hi ${escapeHtml(customer.name)}, your order request <strong>${orderNumber}</strong> has been received. Our team will contact you to confirm shipping and payment.</p>
+      <table style="width:100%;border-collapse:collapse"><thead><tr><th align="left">Item</th><th>Qty</th><th align="right">Price</th></tr></thead><tbody>${items}</tbody></table>
+      <p><strong>Estimated subtotal: $${Number(order.total || 0).toFixed(2)}</strong></p>
+      <p>Cart Covers Customer Care</p>
+    </div>
+  `;
+  const recipients = [...new Set([
+    customer.email,
+    process.env.CART_COVER_ORDER_NOTIFICATION_EMAIL,
+  ].filter(Boolean))];
+  await Promise.all(recipients.map((to) => sendEmail({
+    to,
+    subject: `Cart Covers order request ${orderNumber}`,
+    html,
+    fromName: "Cart Covers",
+  })));
 };
 
 const sendNormalEmail = async (to, subject, html) => {
@@ -595,4 +635,5 @@ module.exports = {
   sendOrderConfirmationEmail,
   sendOrderShippedEmail,
   sendOrderDeliveredEmail,
+  sendCartCoverOrderRequestEmail,
 };
