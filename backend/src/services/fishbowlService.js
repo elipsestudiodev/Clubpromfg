@@ -909,8 +909,13 @@ class FishbowlService {
         if (carrierName.toLowerCase().includes('fedex')) carrierName = 'FedEx';
         else if (carrierName.toLowerCase().includes('ups')) carrierName = 'UPS';
 
-        // Collect all distinct tracking numbers (supports split delivery / multiple cartons)
-        const collectedTracking = [];
+        // Collect all distinct tracking numbers (supports split delivery / multiple cartons & merges with any Larimar tracking)
+        const collectedTracking = order.trackingNumber
+          ? String(order.trackingNumber)
+              .split(',')
+              .map((s) => s.trim())
+              .filter(Boolean)
+          : [];
         for (const r of orderRows) {
           const trk = String(r.trackingNum || '').trim();
           if (trk && !collectedTracking.includes(trk)) {
@@ -967,6 +972,164 @@ class FishbowlService {
     } catch (err) {
       console.error('[Fishbowl syncShippedOrders Error]:', err.message);
       return { success: false, error: err.message };
+    }
+  }
+
+  /**
+   * Records a Larimar Logistics (DR Warehouse) shipment & tracking number(s) into Fishbowl ERP.
+   * Combines Larimar's reverse tracking webhook with Fishbowl so DR shipments carry their
+   * FedEx tracking numbers and are marked Shipped in Fishbowl when a shipment record exists.
+   */
+  async recordLarimarShipmentInFishbowl({
+    orderNumber,
+    salesOrderNumbers = [],
+    trackingNumbers = [],
+    carrier = 'FedEx',
+    shipmentConfirmation = '',
+    shipDate = null,
+  }) {
+    if (!this.isConfigured()) {
+      return { synced: false, action: 'FISHBOWL_NOT_CONFIGURED' };
+    }
+
+    try {
+      const candidateNums = new Set();
+      for (const n of salesOrderNumbers) {
+        const cleanNum = String(n || '').trim();
+        if (cleanNum) candidateNums.add(cleanNum);
+      }
+      if (orderNumber) {
+        candidateNums.add(`#${orderNumber}`);
+        candidateNums.add(`#${orderNumber}-DR`);
+      }
+
+      const inClause = Array.from(candidateNums)
+        .map((n) => `'${n.replace(/'/g, "''")}'`)
+        .join(',');
+
+      if (!inClause) {
+        return { synced: false, action: 'NO_SO_CANDIDATES' };
+      }
+
+      // Find matching Sales Order(s) and their Shipment records, prioritizing DR LocationGroup
+      const sql =
+        'SELECT s.id AS soId, s.num AS soNum, s.statusId AS soStatus, ' +
+        'COALESCE(lg.name, "") AS locGroup, ' +
+        'sh.id AS shipId, sh.num AS shipNum, sh.statusId AS shipStatus ' +
+        'FROM so s ' +
+        'LEFT JOIN locationgroup lg ON lg.id = s.locationGroupId ' +
+        'LEFT JOIN ship sh ON sh.soId = s.id ' +
+        `WHERE s.num IN (${inClause})`;
+
+      const rows = await this.request('GET', '/api/data-query', sql, { contentType: 'text/plain' });
+
+      if (!rows || rows.length === 0) {
+        console.warn(`[Fishbowl<-Larimar] No matching Sales Order found in Fishbowl for Order #${orderNumber}`);
+        return { synced: false, action: 'SO_NOT_FOUND_IN_FISHBOWL' };
+      }
+
+      // Prefer the DR LocationGroup SO if this was a split NY + DR order
+      const targetRow =
+        rows.find((r) => String(r.locGroup || '').toUpperCase().includes('DR')) || rows[0];
+
+      const { soNum, locGroup, shipId, shipNum, shipStatus } = targetRow;
+      console.log(
+        `[Fishbowl<-Larimar] Matched Fishbowl SO ${soNum} (LocationGroup: ${locGroup || 'N/A'}, Ship: ${shipNum || 'None'}, ShipStatus: ${shipStatus || 'N/A'})`
+      );
+
+      // If no Shipment record exists yet in Fishbowl (SO is still Issued / awaiting Pick)
+      if (!shipId || !shipNum) {
+        console.log(
+          `[Fishbowl<-Larimar] SO ${soNum} has no Shipment record yet (awaiting Pick in Fishbowl). Website & customer already updated with Larimar tracking.`
+        );
+        return {
+          synced: false,
+          action: 'AWAITING_FISHBOWL_PICK',
+          soNum,
+          locationGroup: locGroup,
+          trackingNumbers,
+        };
+      }
+
+      // 1. Push carton tracking number(s) into Fishbowl using official Ship-Carton-Tracking-Info import
+      if (trackingNumbers.length > 0) {
+        const clean = (v) => String(v || '').replace(/"/g, '""').trim();
+        const csvLines = ['"Ship Number","Carton Number","Tracking Number"'];
+        trackingNumbers.forEach((trk, idx) => {
+          csvLines.push(`"${clean(shipNum)}","${idx + 1}","${clean(trk)}"`);
+        });
+        const trackingCSV = csvLines.join('\n');
+
+        try {
+          await this.request('POST', '/api/import/Ship-Carton-Tracking-Info', trackingCSV, {
+            contentType: 'text/plain',
+          });
+          console.log(`[Fishbowl<-Larimar] Tracking number(s) imported into Fishbowl Shipment ${shipNum}: ${trackingNumbers.join(', ')}`);
+        } catch (trkErr) {
+          console.warn(
+            `[Fishbowl<-Larimar] Ship-Carton-Tracking-Info warning for ${shipNum}:`,
+            trkErr.response?.data || trkErr.message
+          );
+        }
+      }
+
+      // 2. If Shipment is not yet Shipped (statusId !== 30), Pack (if Entered=10) and Ship it in Fishbowl
+      if (Number(shipStatus) !== 30) {
+        if (Number(shipStatus) === 10) {
+          try {
+            await this.request('POST', `/api/shipments/${shipId}/pack`, {});
+            console.log(`[Fishbowl<-Larimar] Shipment ${shipNum} packed in Fishbowl.`);
+          } catch (packErr) {
+            console.warn(
+              `[Fishbowl<-Larimar] Pack warning for ${shipNum}:`,
+              packErr.response?.data || packErr.message
+            );
+          }
+        }
+
+        try {
+          await this.request('POST', `/api/shipments/${shipId}/ship`, {});
+          console.log(`[Fishbowl<-Larimar] Shipment ${shipNum} marked SHIPPED in Fishbowl!`);
+          return {
+            synced: true,
+            action: 'SHIPPED_IN_FISHBOWL',
+            soNum,
+            shipNum,
+            locationGroup: locGroup,
+            carrier,
+            shipmentConfirmation: shipmentConfirmation || null,
+            shipDate: shipDate || null,
+          };
+        } catch (shipErr) {
+          console.warn(
+            `[Fishbowl<-Larimar] Auto-ship warning for ${shipNum}:`,
+            shipErr.response?.data || shipErr.message
+          );
+          return {
+            synced: true,
+            action: 'TRACKING_IMPORTED_SHIP_PENDING',
+            soNum,
+            shipNum,
+            locationGroup: locGroup,
+            warning: shipErr.response?.data?.message || shipErr.message,
+          };
+        }
+      }
+
+      return {
+        synced: true,
+        action: 'TRACKING_UPDATED_IN_FISHBOWL',
+        soNum,
+        shipNum,
+        locationGroup: locGroup,
+      };
+    } catch (err) {
+      console.error(`[Fishbowl<-Larimar] Sync failed for Order #${orderNumber}:`, err.response?.data || err.message);
+      return {
+        synced: false,
+        action: 'FISHBOWL_SYNC_ERROR',
+        error: err.response?.data?.message || err.message,
+      };
     }
   }
 }

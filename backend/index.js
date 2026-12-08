@@ -84,7 +84,15 @@ const corsOptions = {
 };
 
 app.use(cors()); // This enables CORS with default settings (allows all origins)app.use(express.json());
-app.use(express.json({ limit: "20mb" }));
+app.use(
+  express.json({
+    limit: "20mb",
+    verify: (req, _res, buf) => {
+      // Preserve exact raw JSON bytes for HMAC-SHA256 webhook verification (e.g., Larimar tracking webhook)
+      req.rawBody = buf;
+    },
+  })
+);
 app.get("/", (req, res) => {
   res.status(200).json({ status: "success", message: "Server is running!!" });
 });

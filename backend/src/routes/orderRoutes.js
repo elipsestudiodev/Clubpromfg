@@ -13,6 +13,7 @@ const {
   getMyOrders,
   syncFishbowlOrders,
 } = require("../controllers/orderController");
+const { handleLarimarTrackingWebhook } = require("../controllers/larimarTrackingController");
 const { authenticateToken } = require("../middlewares/authMiddleware");
 
 // Customer: Get personal order history & tracking
@@ -34,10 +35,14 @@ router.patch('/orders/:id/status',  updateStatus);
 // Bulk cancel
 router.post('/orders/bulk-cancel',  bulkCancel);
 
-// Tracking update webhook (called by Fishbowl or Admin to mark Shipped & email customer)
+// Tracking update webhook (called by Fishbowl / FedEx Ship Manager / Admin to mark Shipped & email customer)
 router.post('/orders/webhook/tracking', updateOrderTracking);
 router.patch('/orders/:id/tracking', updateOrderTracking);
 router.post('/orders/:id/tracking', updateOrderTracking);
+
+// Dedicated Larimar Logistics (DR Warehouse) reverse tracking & status webhook
+// Combines Larimar WMS updates ("received" / "shipped" / multi-package tracking) with Website DB + Fishbowl ERP
+router.post('/orders/webhook/larimar-tracking', handleLarimarTrackingWebhook);
 
 
 module.exports = router;
