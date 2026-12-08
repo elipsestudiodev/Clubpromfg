@@ -70,6 +70,7 @@ export default function AddProduct() {
   const [imagePreviews, setImagePreviews] = useState([]);
   const [fishbowlLookupSku, setFishbowlLookupSku] = useState("");
   const [isFetchingFishbowl, setIsFetchingFishbowl] = useState(false);
+  const [fishbowlLocationInfo, setFishbowlLocationInfo] = useState(null);
 
   const handleFishbowlLookup = async () => {
     const skuToFetch = fishbowlLookupSku.trim();
@@ -108,13 +109,29 @@ export default function AddProduct() {
           .replace(/(^-|-$)/g, "");
         form.setValue("slug", generatedSlug, { shouldValidate: true });
 
+        if (d.locations || d.primaryLocation) {
+          setFishbowlLocationInfo({
+            sku: d.sku,
+            primaryLocation: d.primaryLocation || "NY",
+            ny: d.locations?.ny ?? 0,
+            dr: d.locations?.dr ?? 0,
+            breakdown: d.locationBreakdown || [],
+          });
+        } else {
+          setFishbowlLocationInfo(null);
+        }
+
+        const locSummary = d.locations
+          ? ` — NY: ${d.locations.ny ?? 0}, DR: ${d.locations.dr ?? 0}`
+          : "";
+
         if (res.data.alreadyExists) {
           toast.warning(
             `Product with SKU "${d.sku}" already exists in the dashboard (${res.data.existingProduct?.name}).`
           );
         } else {
           toast.success(
-            `Product details imported from Fishbowl (Stock: ${d.stock}, Price: $${d.regularPrice}).`
+            `Product details imported from Fishbowl (Stock: ${d.stock}${locSummary}, Price: $${d.regularPrice}).`
           );
         }
       }
@@ -358,6 +375,34 @@ export default function AddProduct() {
                       </Button>
                     </div>
                   </div>
+                  {fishbowlLocationInfo && (
+                    <div className="mt-3 pt-3 border-t border-primary/15 flex flex-wrap items-center gap-2 text-xs">
+                      <span className="font-semibold text-muted-foreground">
+                        Fishbowl Warehouse Stock ({fishbowlLocationInfo.sku}):
+                      </span>
+                      <span
+                        className={`inline-flex items-center px-2.5 py-0.5 rounded-full font-medium ${
+                          fishbowlLocationInfo.ny > 0
+                            ? "bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-300"
+                            : "bg-muted text-muted-foreground"
+                        }`}
+                      >
+                        NY Warehouse: {fishbowlLocationInfo.ny}
+                      </span>
+                      <span
+                        className={`inline-flex items-center px-2.5 py-0.5 rounded-full font-medium ${
+                          fishbowlLocationInfo.dr > 0
+                            ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300"
+                            : "bg-muted text-muted-foreground"
+                        }`}
+                      >
+                        DR Warehouse (Dominican Republic): {fishbowlLocationInfo.dr}
+                      </span>
+                      <span className="inline-flex items-center px-2.5 py-0.5 rounded-full font-semibold bg-primary/10 text-primary">
+                        Primary Fulfillment: {fishbowlLocationInfo.primaryLocation}
+                      </span>
+                    </div>
+                  )}
                 </div>
 
                 {/* Product Name */}
