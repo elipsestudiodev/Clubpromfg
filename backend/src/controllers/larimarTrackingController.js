@@ -129,6 +129,60 @@ exports.handleLarimarTrackingWebhook = async (req, res) => {
     const shipDate = body.ship_date || body.shipDate || body.timestamp || null;
     const incomingTracking = extractTrackingNumbers(body);
 
+    // 1b. Dry-run / Connectivity Test Mode (e.g., order_number: "test-order")
+    // Validates HMAC signature & payload schema and returns the exact response format
+    // without touching the live database, Fishbowl ERP, or customer emails.
+    const isTestOrder =
+      /^test[-_]/i.test(String(rawOrderId).trim()) ||
+      String(rawOrderId).trim().toLowerCase() === "test";
+
+    if (isTestOrder) {
+      if (!["received", "accepted", "shipped", "delivered"].includes(rawStatus)) {
+        return res.status(400).json({
+          success: false,
+          testMode: true,
+          message: `Unsupported status "${body.status}". Expected "received", "shipped", or "delivered".`,
+        });
+      }
+
+      if ((rawStatus === "shipped" || rawStatus === "delivered") && incomingTracking.length === 0) {
+        return res.status(400).json({
+          success: false,
+          testMode: true,
+          message: "tracking_number or tracking_numbers is required when status is shipped/delivered",
+        });
+      }
+
+      const detectedCarrier = detectCarrier(body.carrier, incomingTracking);
+      const trackingUrls = incomingTracking.map((trk) => ({
+        tracking_number: trk,
+        url:
+          detectedCarrier.toUpperCase() === "UPS" || trk.toUpperCase().startsWith("1Z")
+            ? `https://www.ups.com/track?tracknum=${trk}`
+            : `https://www.fedex.com/fedextrack/?trknbr=${trk}`,
+      }));
+
+      console.log(
+        `[Larimar Webhook] Dry-run test accepted for "${rawOrderId}" (status: ${rawStatus}, sigVerified: ${sigCheck.verified})`
+      );
+      console.log("========== [LARIMAR TRACKING WEBHOOK] End ==========\n");
+
+      return res.status(200).json({
+        success: true,
+        testMode: true,
+        source: "larimar",
+        signatureVerified: sigCheck.verified,
+        order_number: String(rawOrderId),
+        status: rawStatus,
+        carrier: rawStatus === "received" || rawStatus === "accepted" ? null : detectedCarrier,
+        shipment_confirmation: shipmentConfirmation || null,
+        ship_date: shipDate,
+        tracking_numbers: incomingTracking,
+        tracking_urls: trackingUrls,
+        message: `Test webhook for "${rawOrderId}" received and validated successfully (dry-run — no DB, Fishbowl, or email changes made).`,
+      });
+    }
+
     // 2. Find matching Order in Prisma DB (supports "102", "#102", "#102-DR", etc.)
     const numericMatch = String(rawOrderId).match(/\d+/);
     const numericId = numericMatch ? parseInt(numericMatch[0], 10) : null;
