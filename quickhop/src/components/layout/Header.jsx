@@ -14,11 +14,11 @@ export default function Header() {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex items-start justify-between py-3.5 md:py-4 gap-6">
             {/* Logo */}
-            <div className="flex items-center shrink-0">
+            <div className="flex items-start shrink-0">
               <Link to={"/"} className="flex flex-col items-center">
                 <img
                   src={logo}
-                  className="h-14 md:h-[62px] w-auto object-contain"
+                  className="h-14 md:h-[60px] w-auto object-contain -mt-0.5"
                   alt="Club Pro Manufacturing USA"
                 />
                 <span className="text-xs md:text-[13px] font-medium mt-1 leading-none text-gray-700 text-center">

@@ -89,7 +89,11 @@ export default function HeroSection() {
             }`}
         >
           <img
-            src={`${API_HOST}${slide.imageUrl}`}
+            src={
+              slide.imageUrl?.startsWith("/assets") || slide.imageUrl?.startsWith("http")
+                ? slide.imageUrl
+                : `${API_HOST}${slide.imageUrl}`
+            }
             alt={slide.imgAlt || slide.title}
             className="w-full h-full object-cover"
           />
