@@ -89,6 +89,7 @@ model Product {
   moqEnabled         Boolean  @default(false)
   moqQuantity        Int      @default(6)
   moqDiscountPercent Decimal  @default(10.00) @db.Decimal(5, 2)
+  moqPricingMode     String   @default("DISCOUNT") @db.VarChar(20)
   color        String? // Only used for Enclosure products
   imageOne     String?
   imgAltOne    String?

@@ -8,10 +8,12 @@ import {
 import { BASE_API } from '../utils/api';
 import {
   getMoqConfig,
-  getBasePrice,
+  getSingleUnitPrice,
   getNextAllowedQty,
   getPrevAllowedQty,
   isMoqDiscountActive,
+  isSingleUnitSurchargeActive,
+  getMoqBadgeText,
 } from '../utils/moq';
 
 const CheckoutPage = () => {
@@ -524,9 +526,11 @@ const CheckoutPage = () => {
                   {cartItems.map((item) => {
                     const price     = getPriceAsNumber(item.price);
                     const itemTotal = price * item.quantity;
-                    const { enabled: moqEnabled, moqQty, discountPercent } = getMoqConfig(item);
+                    const { enabled: moqEnabled, moqQty, discountPercent, pricingMode } = getMoqConfig(item);
                     const moqDiscounted = isMoqDiscountActive(item, item.quantity);
-                    const basePrice = getBasePrice(item);
+                    const singleSurcharge = isSingleUnitSurchargeActive(item, item.quantity);
+                    const singleUnitPrice = getSingleUnitPrice(item);
+                    const badgeText = getMoqBadgeText(item, false);
                     return (
                       <div key={item.id} className="flex gap-4 p-5 hover:bg-gray-50/60 transition-colors">
                         {/* Image */}
@@ -562,16 +566,23 @@ const CheckoutPage = () => {
                             <span className="text-xs text-gray-600 font-medium">${price.toFixed(2)} each</span>
                             {moqDiscounted && (
                               <>
-                                <span className="text-xs text-gray-400 line-through">${basePrice.toFixed(2)}</span>
+                                <span className="text-xs text-gray-400 line-through">${singleUnitPrice.toFixed(2)}</span>
                                 <span className="text-[10px] font-bold bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full">
-                                  {discountPercent}% WHOLESALE OFF
+                                  {badgeText}
                                 </span>
                               </>
+                            )}
+                            {singleSurcharge && (
+                              <span className="text-[10px] font-bold bg-amber-100 text-amber-800 px-2 py-0.5 rounded-full">
+                                +{discountPercent}% 1-PC
+                              </span>
                             )}
                           </div>
                           {moqEnabled && (
                             <p className="text-[11px] text-amber-700 mt-1">
-                              MOQ: 1 pc or {moqQty}+ pcs ({discountPercent}% off, per color only)
+                              {pricingMode === "SURCHARGE"
+                                ? `MOQ: ${moqQty}+ pcs (wholesale price) or 1 pc (+${discountPercent}% single-unit, per color only)`
+                                : `MOQ: 1 pc or ${moqQty}+ pcs (${discountPercent}% off, per color only)`}
                             </p>
                           )}
                         </div>

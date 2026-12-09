@@ -3,11 +3,13 @@ import { useNavigate } from "react-router-dom";
 import { useCart } from "../context/CartContext";
 import {
   getMoqConfig,
-  getBasePrice,
-  getEffectiveUnitPrice,
+  getSingleUnitPrice,
+  getWholesaleUnitPrice,
   getNextAllowedQty,
   getPrevAllowedQty,
   isMoqDiscountActive,
+  isSingleUnitSurchargeActive,
+  getMoqBadgeText,
 } from "../utils/moq";
 import cardImg from "/assets/cpm_club_car.webp";
 import {
@@ -544,9 +546,12 @@ export default function Checkout() {
                 {items.length > 0 ? (
                   items.map((item) => {
                     const maxStock = item.stock || 0;
-                    const { enabled: moqEnabled, moqQty, discountPercent } = getMoqConfig(item);
-                    const basePrice = getBasePrice(item);
+                    const { enabled: moqEnabled, moqQty, discountPercent, pricingMode } = getMoqConfig(item);
+                    const singleUnitPrice = getSingleUnitPrice(item);
+                    const wholesaleUnitPrice = getWholesaleUnitPrice(item);
                     const moqDiscounted = isMoqDiscountActive(item, item.qty);
+                    const singleSurcharge = isSingleUnitSurchargeActive(item, item.qty);
+                    const badgeText = getMoqBadgeText(item, true);
                     const nextQty = getNextAllowedQty(item.qty, item);
                     const prevQty = getPrevAllowedQty(item.qty, item);
                     const canIncrease = maxStock <= 0 || nextQty <= maxStock;
@@ -569,12 +574,17 @@ export default function Checkout() {
                                 {moqDiscounted && (
                                   <>
                                     <span className="text-[11px] text-gray-400 line-through">
-                                      ${basePrice.toFixed(2)}
+                                      ${singleUnitPrice.toFixed(2)}
                                     </span>
                                     <span className="text-[10px] font-bold bg-emerald-100 text-emerald-800 px-1.5 py-0.5 rounded">
-                                      {discountPercent}% OFF
+                                      {badgeText}
                                     </span>
                                   </>
+                                )}
+                                {singleSurcharge && (
+                                  <span className="text-[10px] font-bold bg-amber-100 text-amber-800 px-1.5 py-0.5 rounded">
+                                    +{discountPercent}% 1-PC
+                                  </span>
                                 )}
                               </div>
                               {maxStock > 0 && (
@@ -633,7 +643,7 @@ export default function Checkout() {
                                     : "bg-white text-gray-600 border-gray-300 hover:border-amber-400"
                                 }`}
                               >
-                                1 pc (${basePrice.toFixed(2)})
+                                1 pc{pricingMode === "SURCHARGE" && discountPercent > 0 ? ` (+${discountPercent}%)` : ""} (${singleUnitPrice.toFixed(2)})
                               </button>
                               <button
                                 type="button"
@@ -645,7 +655,9 @@ export default function Checkout() {
                                     : "bg-white text-emerald-700 border-emerald-300 hover:bg-emerald-50"
                                 }`}
                               >
-                                {moqQty}+ pcs ({discountPercent}% off — ${getEffectiveUnitPrice(item, moqQty).toFixed(2)}/ea)
+                                {pricingMode === "SURCHARGE"
+                                  ? `${moqQty}+ pcs (Wholesale — $${wholesaleUnitPrice.toFixed(2)}/ea)`
+                                  : `${moqQty}+ pcs (${discountPercent}% off — $${wholesaleUnitPrice.toFixed(2)}/ea)`}
                               </button>
                             </div>
                             <span className="text-gray-500">

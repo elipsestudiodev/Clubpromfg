@@ -23,7 +23,7 @@ export const CartProvider = ({ children }) => {
   // Auto-enrich older cart items missing MOQ metadata from backend
   useEffect(() => {
     carts.forEach(async (item) => {
-      if (item.moqEnabled === undefined && item.id) {
+      if ((item.moqEnabled === undefined || item.moqPricingMode === undefined) && item.id) {
         try {
           const res = await fetch(`${BASE_URL}/product/${item.id}`);
           if (res.ok) {
@@ -42,6 +42,7 @@ export const CartProvider = ({ children }) => {
                     moqEnabled: Boolean(data.moqEnabled),
                     moqQuantity: data.moqQuantity || 6,
                     moqDiscountPercent: Number(data.moqDiscountPercent ?? 10),
+                    moqPricingMode: data.moqPricingMode || "DISCOUNT",
                   };
                   const validQty = normalizeAllowedQty(i.qty || 1, enriched, "up");
                   return {
@@ -74,6 +75,7 @@ export const CartProvider = ({ children }) => {
           moqEnabled: Boolean(item.moqEnabled),
           moqQuantity: item.moqQuantity || 6,
           moqDiscountPercent: Number(item.moqDiscountPercent ?? 10),
+          moqPricingMode: item.moqPricingMode || "DISCOUNT",
         };
         const index = updated.findIndex((i) => i.id === item.id);
         if (index > -1) {

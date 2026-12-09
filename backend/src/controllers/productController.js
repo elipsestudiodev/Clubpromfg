@@ -34,6 +34,7 @@ const createProduct = async (req, res) => {
       moqEnabled,
       moqQuantity,
       moqDiscountPercent,
+      moqPricingMode,
     } = req.body;
 
     if (!name || !regularPrice || !brandId || !modelId || !typeId) {
@@ -52,8 +53,10 @@ const createProduct = async (req, res) => {
     const parsedHeightIn = heightIn ? parseFloat(heightIn) : null;
     const parsedMoqEnabled = moqEnabled === true || moqEnabled === "true" || moqEnabled === "1" || moqEnabled === 1;
     const parsedMoqQuantity = Math.max(2, parseInt(moqQuantity, 10) || 6);
+    const parsedMoqPricingMode = String(moqPricingMode || "DISCOUNT").toUpperCase() === "SURCHARGE" ? "SURCHARGE" : "DISCOUNT";
+    const maxMoqPct = parsedMoqPricingMode === "SURCHARGE" ? 500 : 90;
     const parsedMoqDiscountPercent = moqDiscountPercent !== undefined && moqDiscountPercent !== "" && moqDiscountPercent !== null
-      ? Math.min(90, Math.max(0, parseFloat(moqDiscountPercent) || 0))
+      ? Math.min(maxMoqPct, Math.max(0, parseFloat(moqDiscountPercent) || 0))
       : 10;
 
     // Validation
@@ -84,6 +87,7 @@ const createProduct = async (req, res) => {
         moqEnabled: parsedMoqEnabled,
         moqQuantity: parsedMoqQuantity,
         moqDiscountPercent: parsedMoqDiscountPercent,
+        moqPricingMode: parsedMoqPricingMode,
         color: color?.trim() || null,
         brandId: parsedBrandId,
         modelId: parsedModelId,
@@ -140,7 +144,7 @@ const updateProduct = async (req, res) => {
     name, sku, regularPrice, salePrice, stock, color, brandId, modelId, typeId,
     weightLb, lengthIn, widthIn, heightIn, description, seoTitle,
     seoDescription, seoKeywords, slug, imgAltOne, imgAltTwo, imgAltThree, imgAltFour,
-    moqEnabled, moqQuantity, moqDiscountPercent,
+    moqEnabled, moqQuantity, moqDiscountPercent, moqPricingMode,
   } = req.body;
 
   try {
@@ -185,8 +189,13 @@ const updateProduct = async (req, res) => {
     if (moqQuantity !== undefined && moqQuantity !== "") {
       updateData.moqQuantity = Math.max(2, parseInt(moqQuantity, 10) || 6);
     }
+    if (moqPricingMode !== undefined && moqPricingMode !== "") {
+      updateData.moqPricingMode = String(moqPricingMode).toUpperCase() === "SURCHARGE" ? "SURCHARGE" : "DISCOUNT";
+    }
     if (moqDiscountPercent !== undefined && moqDiscountPercent !== "") {
-      updateData.moqDiscountPercent = Math.min(90, Math.max(0, parseFloat(moqDiscountPercent) || 0));
+      const effectiveMode = updateData.moqPricingMode || existing.moqPricingMode || "DISCOUNT";
+      const maxPct = effectiveMode === "SURCHARGE" ? 500 : 90;
+      updateData.moqDiscountPercent = Math.min(maxPct, Math.max(0, parseFloat(moqDiscountPercent) || 0));
     }
     if (color !== undefined) updateData.color = color?.trim() || null;
     if (brandId !== undefined) updateData.brandId = parseInt(brandId, 10);

@@ -6,10 +6,14 @@ import { useCart } from "../context/CartContext";
 import {
   getMoqConfig,
   getBasePrice,
+  getSingleUnitPrice,
+  getWholesaleUnitPrice,
   getEffectiveUnitPrice,
   getNextAllowedQty,
   getPrevAllowedQty,
   isMoqDiscountActive,
+  isSingleUnitSurchargeActive,
+  getMoqBadgeText,
 } from "../utils/moq";
 import SEO from "../components/common/SEO";
 
@@ -307,15 +311,18 @@ export default function ProductDetail() {
 
 
             {(() => {
-              const { enabled: moqEnabled, moqQty, discountPercent } = getMoqConfig(product);
+              const { enabled: moqEnabled, moqQty, discountPercent, pricingMode } = getMoqConfig(product);
               const basePrice = getBasePrice(product);
+              const singleUnitPrice = getSingleUnitPrice(product);
+              const wholesaleUnitPrice = getWholesaleUnitPrice(product);
               const activeUnitPrice = getEffectiveUnitPrice(product, quantity);
               const moqDiscounted = isMoqDiscountActive(product, quantity);
-              const wholesaleUnitPrice = getEffectiveUnitPrice(product, moqQty);
+              const singleSurchargeActive = isSingleUnitSurchargeActive(product, quantity);
+              const badgeText = getMoqBadgeText(product, false);
 
               return (
                 <>
-                  <div className="flex items-baseline gap-3 mb-2">
+                  <div className="flex items-baseline gap-3 mb-2 flex-wrap">
                     <span className="text-4xl md:text-5xl font-bold text-[#f9c821]">
                       ${activeUnitPrice.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                     </span>
@@ -323,12 +330,17 @@ export default function ProductDetail() {
                     {moqDiscounted && (
                       <>
                         <span className="text-lg text-gray-400 line-through">
-                          ${basePrice.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                          ${singleUnitPrice.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                         </span>
                         <span className="text-xs font-bold bg-emerald-100 text-emerald-800 px-2.5 py-1 rounded-full">
-                          {discountPercent}% WHOLESALE OFF
+                          {badgeText}
                         </span>
                       </>
+                    )}
+                    {singleSurchargeActive && (
+                      <span className="text-xs font-bold bg-amber-100 text-amber-800 px-2.5 py-1 rounded-full">
+                        SINGLE UNIT (+{discountPercent}%)
+                      </span>
                     )}
                   </div>
 
@@ -344,7 +356,7 @@ export default function ProductDetail() {
                               : "bg-white text-gray-700 border-gray-300 hover:border-amber-400"
                           }`}
                         >
-                          1 pc — ${basePrice.toFixed(2)}
+                          1 pc{pricingMode === "SURCHARGE" && discountPercent > 0 ? ` (+${discountPercent}%)` : ""} — ${singleUnitPrice.toFixed(2)}
                         </button>
                         <button
                           type="button"
@@ -355,12 +367,23 @@ export default function ProductDetail() {
                               : "bg-white text-gray-700 border-gray-300 hover:border-emerald-500"
                           }`}
                         >
-                          {moqQty}+ pcs (Save {discountPercent}%) — ${wholesaleUnitPrice.toFixed(2)}/ea
+                          {pricingMode === "SURCHARGE"
+                            ? `${moqQty}+ pcs (Wholesale) — $${wholesaleUnitPrice.toFixed(2)}/ea`
+                            : `${moqQty}+ pcs (Save ${discountPercent}%) — $${wholesaleUnitPrice.toFixed(2)}/ea`}
                         </button>
                       </div>
                       <p className="text-xs text-amber-900/80">
-                        Wholesale MOQ: Order <strong>1 pc</strong> at regular price or <strong>{moqQty}+ pcs</strong> for <strong>{discountPercent}% off</strong>
-                        {moqQty > 2 ? ` (quantities 2–${moqQty - 1} are not available)` : ""}. MOQ applies per color and cannot be combined.
+                        {pricingMode === "SURCHARGE" ? (
+                          <>
+                            Wholesale MOQ: Order <strong>{moqQty}+ pcs</strong> at wholesale price (<strong>${wholesaleUnitPrice.toFixed(2)}/ea</strong>) or <strong>1 pc</strong> at single-unit pricing (<strong>+{discountPercent}%</strong>)
+                            {moqQty > 2 ? ` (quantities 2–${moqQty - 1} are not available)` : ""}. MOQ applies per color and cannot be combined.
+                          </>
+                        ) : (
+                          <>
+                            Wholesale MOQ: Order <strong>1 pc</strong> at regular price or <strong>{moqQty}+ pcs</strong> for <strong>{discountPercent}% off</strong>
+                            {moqQty > 2 ? ` (quantities 2–${moqQty - 1} are not available)` : ""}. MOQ applies per color and cannot be combined.
+                          </>
+                        )}
                       </p>
                     </div>
                   )}
@@ -410,6 +433,7 @@ export default function ProductDetail() {
                         moqEnabled,
                         moqQuantity: moqQty,
                         moqDiscountPercent: discountPercent,
+                        moqPricingMode: pricingMode,
                         image: `${API_HOST}/uploads/products/${images[0]}`,
                         quantity: quantity,
                       });

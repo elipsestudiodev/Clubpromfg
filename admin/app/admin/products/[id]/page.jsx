@@ -208,6 +208,7 @@ export default function ProductDetails() {
         "moqEnabled",
         "moqQuantity",
         "moqDiscountPercent",
+        "moqPricingMode",
         "color",
         "brandId",
         "modelId",
@@ -501,7 +502,27 @@ export default function ProductDetails() {
 
             {Boolean(editedProduct.moqEnabled) && (
               <div className="space-y-3 pt-2 border-t border-amber-200/70 dark:border-amber-800/40">
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                  <div>
+                    <Label htmlFor="moqPricingMode">Pricing Mode</Label>
+                    <Select
+                      value={editedProduct.moqPricingMode || "DISCOUNT"}
+                      onValueChange={(val) => handleFieldChange("moqPricingMode", val)}
+                      disabled={isSubmitting}
+                    >
+                      <SelectTrigger id="moqPricingMode">
+                        <SelectValue placeholder="Select pricing mode" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="DISCOUNT">
+                          Cheaper at MOQ (Discount on 6+ pcs)
+                        </SelectItem>
+                        <SelectItem value="SURCHARGE">
+                          Higher for Qty 1 (+Markup on 1 pc)
+                        </SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
                   <div>
                     <Label htmlFor="moqQuantity">Minimum Wholesale Qty (MOQ)</Label>
                     <Input
@@ -515,12 +536,16 @@ export default function ProductDetails() {
                     />
                   </div>
                   <div>
-                    <Label htmlFor="moqDiscountPercent">MOQ Discount (%)</Label>
+                    <Label htmlFor="moqDiscountPercent">
+                      {(editedProduct.moqPricingMode || "DISCOUNT") === "SURCHARGE"
+                        ? "Single-Unit (1 pc) Markup (%)"
+                        : "MOQ Discount (%)"}
+                    </Label>
                     <Input
                       id="moqDiscountPercent"
                       type="number"
                       min="0"
-                      max="90"
+                      max={(editedProduct.moqPricingMode || "DISCOUNT") === "SURCHARGE" ? "500" : "90"}
                       step="0.5"
                       value={editedProduct.moqDiscountPercent ?? 10}
                       onChange={(e) => handleFieldChange("moqDiscountPercent", e.target.value)}
@@ -531,14 +556,20 @@ export default function ProductDetails() {
                 {(() => {
                   const base = Number(editedProduct.salePrice) > 0 ? Number(editedProduct.salePrice) : Number(editedProduct.regularPrice) || 0;
                   const moq = Math.max(2, parseInt(editedProduct.moqQuantity, 10) || 6);
-                  const disc = Math.min(90, Math.max(0, parseFloat(editedProduct.moqDiscountPercent ?? 10) || 0));
-                  const discPrice = base > 0 ? (base * (1 - disc / 100)).toFixed(2) : "0.00";
+                  const isSurcharge = (editedProduct.moqPricingMode || "DISCOUNT") === "SURCHARGE";
+                  const pct = Math.min(isSurcharge ? 500 : 90, Math.max(0, parseFloat(editedProduct.moqDiscountPercent ?? 10) || 0));
+                  const singlePrice = isSurcharge ? (base * (1 + pct / 100)) : base;
+                  const wholesalePrice = isSurcharge ? base : (base * (1 - pct / 100));
                   return (
                     <div className="text-xs bg-background/80 rounded-md p-2.5 border flex flex-wrap gap-x-4 gap-y-1 text-muted-foreground">
-                      <span><strong>Qty 1:</strong> ${base.toFixed(2)} / ea</span>
+                      <span>
+                        <strong>Qty 1:</strong> ${singlePrice.toFixed(2)} / ea
+                        {isSurcharge && pct > 0 ? ` (+${pct}% single-unit)` : ""}
+                      </span>
                       {moq > 2 && <span className="text-red-600"><strong>Qty 2–{moq - 1}:</strong> Not available</span>}
                       <span className="text-emerald-700 dark:text-emerald-400">
-                        <strong>Qty {moq}+:</strong> ${discPrice} / ea ({disc}% OFF — same color only)
+                        <strong>Qty {moq}+:</strong> ${wholesalePrice.toFixed(2)} / ea (
+                        {isSurcharge ? "Wholesale base price" : `${pct}% OFF`} — same color only)
                       </span>
                     </div>
                   );

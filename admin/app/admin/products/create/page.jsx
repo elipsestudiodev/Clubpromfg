@@ -35,7 +35,8 @@ const productSchema = z.object({
   stock: z.coerce.number().int().min(0).optional(),
   moqEnabled: z.boolean().optional().default(false),
   moqQuantity: z.coerce.number().int().min(2).optional().default(6),
-  moqDiscountPercent: z.coerce.number().min(0).max(90).optional().default(10),
+  moqDiscountPercent: z.coerce.number().min(0).max(500).optional().default(10),
+  moqPricingMode: z.enum(["DISCOUNT", "SURCHARGE"]).optional().default("DISCOUNT"),
   brandId: z.string().min(1, "Brand is required"),
   modelId: z.string().min(1, "Model is required"),
   typeId: z.string().min(1, "Product type is required"),
@@ -157,6 +158,7 @@ export default function AddProduct() {
       moqEnabled: false,
       moqQuantity: 6,
       moqDiscountPercent: 10,
+      moqPricingMode: "DISCOUNT",
       brandId: "",
       modelId: "",
       typeId: "",
@@ -184,6 +186,7 @@ export default function AddProduct() {
   const watchedMoqEnabled = form.watch("moqEnabled");
   const watchedMoqQuantity = form.watch("moqQuantity");
   const watchedMoqDiscount = form.watch("moqDiscountPercent");
+  const watchedMoqPricingMode = form.watch("moqPricingMode");
   const watchedRegularPrice = form.watch("regularPrice");
   const watchedSalePrice = form.watch("salePrice");
 
@@ -281,7 +284,9 @@ export default function AddProduct() {
       formData.append("stock", data.stock ? parseInt(data.stock) : 0);
       formData.append("moqEnabled", data.moqEnabled ? "true" : "false");
       formData.append("moqQuantity", Math.max(2, parseInt(data.moqQuantity, 10) || 6));
-      formData.append("moqDiscountPercent", Math.min(90, Math.max(0, parseFloat(data.moqDiscountPercent ?? 10) || 0)));
+      formData.append("moqPricingMode", data.moqPricingMode || "DISCOUNT");
+      const maxMoqPct = data.moqPricingMode === "SURCHARGE" ? 500 : 90;
+      formData.append("moqDiscountPercent", Math.min(maxMoqPct, Math.max(0, parseFloat(data.moqDiscountPercent ?? 10) || 0)));
       formData.append("brandId", Number(data.brandId));
       formData.append("modelId", Number(data.modelId));
       formData.append("typeId", Number(data.typeId));
@@ -534,7 +539,35 @@ export default function AddProduct() {
 
                   {watchedMoqEnabled && (
                     <div className="space-y-3 pt-2 border-t border-amber-200/70 dark:border-amber-800/40">
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                        <FormField
+                          control={form.control}
+                          name="moqPricingMode"
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>Pricing Mode</FormLabel>
+                              <Select
+                                onValueChange={field.onChange}
+                                value={field.value || "DISCOUNT"}
+                              >
+                                <FormControl>
+                                  <SelectTrigger>
+                                    <SelectValue placeholder="Select pricing mode" />
+                                  </SelectTrigger>
+                                </FormControl>
+                                <SelectContent>
+                                  <SelectItem value="DISCOUNT">
+                                    Cheaper at MOQ (Discount on 6+ pcs)
+                                  </SelectItem>
+                                  <SelectItem value="SURCHARGE">
+                                    Higher for Qty 1 (+Markup on 1 pc)
+                                  </SelectItem>
+                                </SelectContent>
+                              </Select>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
                         <FormField
                           control={form.control}
                           name="moqQuantity"
@@ -560,12 +593,16 @@ export default function AddProduct() {
                           name="moqDiscountPercent"
                           render={({ field }) => (
                             <FormItem>
-                              <FormLabel>MOQ Discount (%)</FormLabel>
+                              <FormLabel>
+                                {watchedMoqPricingMode === "SURCHARGE"
+                                  ? "Single-Unit (1 pc) Markup (%)"
+                                  : "MOQ Discount (%)"}
+                              </FormLabel>
                               <FormControl>
                                 <Input
                                   type="number"
                                   min="0"
-                                  max="90"
+                                  max={watchedMoqPricingMode === "SURCHARGE" ? "500" : "90"}
                                   step="0.5"
                                   placeholder="10"
                                   {...field}
@@ -580,14 +617,20 @@ export default function AddProduct() {
                       {(() => {
                         const base = Number(watchedSalePrice) > 0 ? Number(watchedSalePrice) : Number(watchedRegularPrice) || 0;
                         const moq = Math.max(2, parseInt(watchedMoqQuantity, 10) || 6);
-                        const disc = Math.min(90, Math.max(0, parseFloat(watchedMoqDiscount) || 0));
-                        const discPrice = base > 0 ? (base * (1 - disc / 100)).toFixed(2) : "0.00";
+                        const isSurcharge = watchedMoqPricingMode === "SURCHARGE";
+                        const pct = Math.min(isSurcharge ? 500 : 90, Math.max(0, parseFloat(watchedMoqDiscount) || 0));
+                        const singlePrice = isSurcharge ? (base * (1 + pct / 100)) : base;
+                        const wholesalePrice = isSurcharge ? base : (base * (1 - pct / 100));
                         return (
                           <div className="text-xs bg-background/80 rounded-md p-2.5 border flex flex-wrap gap-x-4 gap-y-1 text-muted-foreground">
-                            <span><strong>Qty 1:</strong> ${base.toFixed(2)} / ea</span>
+                            <span>
+                              <strong>Qty 1:</strong> ${singlePrice.toFixed(2)} / ea
+                              {isSurcharge && pct > 0 ? ` (+${pct}% single-unit)` : ""}
+                            </span>
                             {moq > 2 && <span className="text-red-600"><strong>Qty 2–{moq - 1}:</strong> Not available</span>}
                             <span className="text-emerald-700 dark:text-emerald-400">
-                              <strong>Qty {moq}+:</strong> ${discPrice} / ea ({disc}% OFF — same color only)
+                              <strong>Qty {moq}+:</strong> ${wholesalePrice.toFixed(2)} / ea (
+                              {isSurcharge ? "Wholesale base price" : `${pct}% OFF`} — same color only)
                             </span>
                           </div>
                         );

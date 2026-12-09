@@ -5,8 +5,10 @@ import {
   getNextAllowedQty,
   getPrevAllowedQty,
   isMoqDiscountActive,
-  getBasePrice,
+  isSingleUnitSurchargeActive,
+  getSingleUnitPrice,
   getMoqConfig,
+  getMoqBadgeText,
 } from "../../utils/moq";
 
 const CartSidebar = ({ isOpen, onClose }) => {
@@ -75,7 +77,12 @@ const CartSidebar = ({ isOpen, onClose }) => {
                     </button>
                     {isMoqDiscountActive(item, item.quantity) && (
                       <span className="text-[10px] font-bold bg-emerald-100 text-emerald-800 px-1.5 py-0.5 rounded">
-                        {getMoqConfig(item).discountPercent}% OFF
+                        {getMoqBadgeText(item, true)}
+                      </span>
+                    )}
+                    {isSingleUnitSurchargeActive(item, item.quantity) && (
+                      <span className="text-[10px] font-bold bg-amber-100 text-amber-800 px-1.5 py-0.5 rounded">
+                        +{getMoqConfig(item).discountPercent}% 1-PC
                       </span>
                     )}
                   </div>
@@ -84,7 +91,7 @@ const CartSidebar = ({ isOpen, onClose }) => {
                     <p className="font-bold text-[#f9c821]">${Number(item.price).toFixed(2)}</p>
                     {isMoqDiscountActive(item, item.quantity) && (
                       <span className="text-xs text-gray-400 line-through">
-                        ${getBasePrice(item).toFixed(2)}
+                        ${getSingleUnitPrice(item).toFixed(2)}
                       </span>
                     )}
                   </div>
