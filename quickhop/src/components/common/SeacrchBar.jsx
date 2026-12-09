@@ -5,7 +5,7 @@ export default function SearchBar() {
       <input
         type="text"
         placeholder="Search products..."
-        className="w-full h-12 md:h-[52px] pl-5 pr-12 rounded-full border border-gray-300 text-sm md:text-base focus:outline-none focus:ring-2 focus:ring-[#f9c821] focus:border-transparent transition"
+        className="w-full h-[56px] pl-5 pr-14 rounded-full border border-gray-300 text-sm md:text-base focus:outline-none focus:ring-2 focus:ring-[#f9c821] focus:border-transparent transition"
       />
       <button className="absolute right-2 top-1/2 -translate-y-1/2 bg-[#f9c821] text-white p-2.5 rounded-full hover:bg-amber-600 transition">
         <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">

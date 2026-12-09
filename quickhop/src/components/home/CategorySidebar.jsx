@@ -99,7 +99,7 @@ export default function CategorySidebar() {
             <li key={brand.id}>
               <CategoryItem
                 name={brand.name}
-                logo={`${API_HOST}${brand.logo}`}
+                logo={brand.logo ? `${API_HOST}${brand.logo}` : null}
                 imgAlt={brand.imgAlt}
                 path={brand.path}
                 models={brand.models || []} // ← pass models array!

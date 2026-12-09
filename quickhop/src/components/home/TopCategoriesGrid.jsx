@@ -81,7 +81,7 @@ export default function TopCategoriesGrid() {
               >
                 <CategoryItem
                   name={brand.name}
-                  logo={`${API_HOST}${brand.logo}`}
+                  logo={brand.logo ? `${API_HOST}${brand.logo}` : null}
                   imgAlt={brand.imgAlt}
                   models={brand.models || []}
                   variant="grid"

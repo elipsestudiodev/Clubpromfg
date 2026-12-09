@@ -118,7 +118,11 @@ export default function CategoryItem({
           />
         ) : Icon ? (
           <Icon className="w-9 h-9 text-amber-600" />
-        ) : null}
+        ) : (
+          <span className="text-xs font-extrabold tracking-wider text-amber-800 uppercase px-1">
+            {(name || "").slice(0, 6)}
+          </span>
+        )}
       </div>
 
       <p className="text-base font-semibold text-gray-800 group-hover:text-amber-700 transition-colors line-clamp-2">

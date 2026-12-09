@@ -45,13 +45,13 @@ export default function Header() {
         />
       </Link> */}
       <div className="flex items-center shrink-0">
-        <Link to={"/"} className="flex flex-col justify-center items-center">
+        <Link to={"/"} className="h-[56px] flex flex-col justify-between items-center">
           <img
             src={Logo}
-            className="h-12 md:h-[52px] w-auto object-contain"
+            className="h-[43px] w-auto object-contain"
             alt="Club Pro Manufacturing USA"
           />
-          <span className="text-[11px] md:text-xs font-medium mt-1 leading-none text-gray-700 text-center">
+          <span className="text-[11px] font-medium leading-none text-gray-700 text-center">
             Green Grass and Quick Shop
           </span>
         </Link>
