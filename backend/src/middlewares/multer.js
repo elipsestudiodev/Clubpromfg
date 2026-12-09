@@ -60,6 +60,32 @@ const documentFilter = (req, file, cb) => {
   }
 };
 
+const ALLOWED_LOGO_EXTS = new Set([
+  '.png',
+  '.jpg',
+  '.jpeg',
+  '.webp',
+  '.svg',
+  '.pdf',
+  '.ai',
+  '.eps',
+  '.dst',
+]);
+
+const logoFileFilter = (req, file, cb) => {
+  const ext = path.extname(file.originalname || '').toLowerCase();
+  if (ALLOWED_LOGO_EXTS.has(ext)) {
+    cb(null, true);
+  } else {
+    cb(
+      new Error(
+        'Unsupported file type. Allowed formats: PNG, JPG, JPEG, WEBP, SVG, PDF, AI, EPS, DST'
+      ),
+      false
+    );
+  }
+};
+
 // ────────────────────────────────────────────────
 //  Pre-configured upload instances
 // ────────────────────────────────────────────────
@@ -111,6 +137,13 @@ const upload = {
     limits: { fileSize: 2 * 1024 * 1024 }, // 2 MB
     fileFilter: imageFilter,
   }).single('image'),
+
+  // ── User Logo Library ── images, vector & embroidery files (PNG, JPG, WEBP, SVG, PDF, AI, EPS, DST)
+  userLogo: multer({
+    storage: createStorage('logos'),
+    limits: { fileSize: 25 * 1024 * 1024 }, // 25 MB
+    fileFilter: logoFileFilter,
+  }).single('logo'),
 };
 
 module.exports = { upload };

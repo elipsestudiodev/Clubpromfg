@@ -8,7 +8,11 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { toast } from "sonner";
 import api from "@/lib/api";
+import { baseUrl } from "@/lib/const";
+import { Download, FileText } from "lucide-react";
 import LoadingSpinner from "@/components/LoadingSpinner/LoadingSpinner";
+
+const PREVIEWABLE_LOGO_TYPES = new Set(["PNG", "JPG", "JPEG", "WEBP", "SVG"]);
 
 const AddressCard = ({ title, address }) => (
   <Card>
@@ -143,6 +147,7 @@ export default function OrderDetails() {
               <TableRow>
                 <TableHead>Product</TableHead>
                 <TableHead>Brand / Model</TableHead>
+                <TableHead>Custom Logos</TableHead>
                 <TableHead>Quantity</TableHead>
                 <TableHead>Price at Order</TableHead>
                 <TableHead>Subtotal</TableHead>
@@ -154,6 +159,55 @@ export default function OrderDetails() {
                   <TableCell>{item.product.name}</TableCell>
                   <TableCell>
                     {item.product.brand?.name || "-"} / {item.product.model?.name || "-"}
+                  </TableCell>
+                  <TableCell>
+                    {item.logos && item.logos.length > 0 ? (
+                      <div className="space-y-1.5">
+                        {item.logos.map((logo) => {
+                          const isImg = PREVIEWABLE_LOGO_TYPES.has((logo.fileType || "").toUpperCase());
+                          const downloadHref = logo.userLogoId
+                            ? `${baseUrl}/api/logos/${logo.userLogoId}/download`
+                            : `${baseUrl}${logo.fileUrl}`;
+                          return (
+                            <div
+                              key={logo.id}
+                              className="flex items-center gap-2 p-1.5 rounded-md border bg-muted/40 max-w-[260px]"
+                            >
+                              {isImg ? (
+                                <img
+                                  src={`${baseUrl}${logo.fileUrl}`}
+                                  alt={logo.logoName}
+                                  className="w-8 h-8 object-contain bg-white rounded border p-0.5 shrink-0"
+                                />
+                              ) : (
+                                <div className="w-8 h-8 flex items-center justify-center bg-amber-50 border border-amber-200 rounded shrink-0">
+                                  <FileText className="w-4 h-4 text-amber-600" />
+                                </div>
+                              )}
+                              <div className="min-w-0 flex-1">
+                                <p className="text-xs font-semibold truncate">{logo.logoName}</p>
+                                <p className="text-[10px] text-muted-foreground truncate">
+                                  {logo.fileType}
+                                  {logo.placement ? ` • ${logo.placement}` : ""}
+                                  {logo.userLogo?.embtrakDesignNumber ? ` • ${logo.userLogo.embtrakDesignNumber}` : ""}
+                                </p>
+                              </div>
+                              <a
+                                href={downloadHref}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="p-1 rounded hover:bg-accent shrink-0"
+                                title="Download logo file"
+                              >
+                                <Download className="w-3.5 h-3.5" />
+                              </a>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    ) : (
+                      <span className="text-xs text-muted-foreground">—</span>
+                    )}
                   </TableCell>
                   <TableCell>{item.quantity}</TableCell>
                   <TableCell>${item.priceAtOrder}</TableCell>

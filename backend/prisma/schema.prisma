@@ -46,6 +46,7 @@ model customers {
   warranties            Warranty[]
   passwordResetAttempts PasswordResetAttempt[]
   verificationCodes     VerificationCode[]
+  logos                 UserLogo[]
 }
 
 model PasswordResetAttempt {
@@ -90,6 +91,8 @@ model Product {
   moqQuantity        Int      @default(6)
   moqDiscountPercent Decimal  @default(10.00) @db.Decimal(5, 2)
   moqPricingMode     String   @default("DISCOUNT") @db.VarChar(20)
+  logoEligible       Boolean  @default(false)
+  maxLogos           Int      @default(1)
   color        String? // Only used for Enclosure products
   imageOne     String?
   imgAltOne    String?
@@ -234,13 +237,14 @@ model Order {
 }
 
 model OrderItem {
-  id           Int     @id @default(autoincrement())
+  id           Int             @id @default(autoincrement())
   orderId      Int
   productId    Int
   quantity     Int
-  priceAtOrder Decimal @db.Decimal(10, 2)
-  order        Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  product      Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  priceAtOrder Decimal         @db.Decimal(10, 2)
+  order        Order           @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  product      Product         @relation(fields: [productId], references: [id], onDelete: Cascade)
+  logos        OrderItemLogo[]
 
   @@index([orderId])
   @@index([productId])
@@ -311,6 +315,51 @@ enum DealerStatus {
   pending
   approved
   rejected
+}
+
+enum LogoStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+model UserLogo {
+  id                  Int             @id @default(autoincrement())
+  customerId          Int
+  name                String          @db.VarChar(255)
+  originalFileName    String          @db.VarChar(255)
+  fileName            String          @db.VarChar(255)
+  fileUrl             String          @db.VarChar(500)
+  fileType            String          @db.VarChar(20)
+  mimeType            String?         @db.VarChar(120)
+  fileSize            Int             @default(0)
+  status              LogoStatus      @default(PENDING)
+  uploadedBy          String          @default("CUSTOMER") @db.VarChar(20)
+  adminNotes          String?         @db.Text
+  embtrakDesignNumber String?         @db.VarChar(100)
+  createdAt           DateTime        @default(now())
+  updatedAt           DateTime        @updatedAt
+  customer            customers       @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  orderItemLogos      OrderItemLogo[]
+
+  @@index([customerId])
+  @@index([status])
+}
+
+model OrderItemLogo {
+  id          Int       @id @default(autoincrement())
+  orderItemId Int
+  userLogoId  Int?
+  logoName    String    @db.VarChar(255)
+  fileUrl     String    @db.VarChar(500)
+  fileType    String    @db.VarChar(20)
+  placement   String?   @db.VarChar(120)
+  createdAt   DateTime  @default(now())
+  orderItem   OrderItem @relation(fields: [orderItemId], references: [id], onDelete: Cascade)
+  userLogo    UserLogo? @relation(fields: [userLogoId], references: [id], onDelete: SetNull)
+
+  @@index([orderItemId])
+  @@index([userLogoId])
 }
 
 model PageSeo {

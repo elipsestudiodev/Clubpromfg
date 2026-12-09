@@ -24,6 +24,7 @@ import {
   Store,
   Globe,
   SlidersHorizontal,
+  Images,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
@@ -119,6 +120,11 @@ export default function Sidebar() {
           name: 'Dealership Requests',
           path: '/admin/dealership-requests/list?website=greengrass',
           icon: UserRoundCog,
+        },
+        {
+          name: 'User Logo Library',
+          path: '/admin/logo-library',
+          icon: Images,
         },
       ],
     },

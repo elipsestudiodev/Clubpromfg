@@ -23,7 +23,7 @@ export const CartProvider = ({ children }) => {
   // Auto-enrich older cart items missing MOQ metadata from backend
   useEffect(() => {
     carts.forEach(async (item) => {
-      if ((item.moqEnabled === undefined || item.moqPricingMode === undefined) && item.id) {
+      if ((item.moqEnabled === undefined || item.moqPricingMode === undefined || item.logoEligible === undefined) && item.id) {
         try {
           const res = await fetch(`${BASE_URL}/product/${item.id}`);
           if (res.ok) {
@@ -43,6 +43,8 @@ export const CartProvider = ({ children }) => {
                     moqQuantity: data.moqQuantity || 6,
                     moqDiscountPercent: Number(data.moqDiscountPercent ?? 10),
                     moqPricingMode: data.moqPricingMode || "DISCOUNT",
+                    logoEligible: Boolean(data.logoEligible),
+                    maxLogos: Math.max(1, Number(data.maxLogos || 1)),
                   };
                   const validQty = normalizeAllowedQty(i.qty || 1, enriched, "up");
                   return {
@@ -76,6 +78,9 @@ export const CartProvider = ({ children }) => {
           moqQuantity: item.moqQuantity || 6,
           moqDiscountPercent: Number(item.moqDiscountPercent ?? 10),
           moqPricingMode: item.moqPricingMode || "DISCOUNT",
+          logoEligible: Boolean(item.logoEligible),
+          maxLogos: Math.max(1, Number(item.maxLogos || 1)),
+          selectedLogos: Array.isArray(item.selectedLogos) ? item.selectedLogos : [],
         };
         const index = updated.findIndex((i) => i.id === item.id);
         if (index > -1) {
@@ -124,6 +129,20 @@ export const CartProvider = ({ children }) => {
     );
   };
 
+  // Update attached custom logos for a cart item (Green Grass Logo Library)
+  const updateItemLogos = (id, selectedLogos) => {
+    setCarts((prev) =>
+      prev.map((item) =>
+        item.id === id
+          ? {
+              ...item,
+              selectedLogos: Array.isArray(selectedLogos) ? selectedLogos : [],
+            }
+          : item
+      )
+    );
+  };
+
   // Remove product
   const removeItem = (id) => {
     setCarts((prev) => prev.filter((item) => item.id !== id));
@@ -133,7 +152,7 @@ export const CartProvider = ({ children }) => {
   const clearCart = () => setCarts([]);
 
   return (
-    <CartContext.Provider value={{ carts, addItem, updateQty, removeItem, clearCart }}>
+    <CartContext.Provider value={{ carts, addItem, updateQty, updateItemLogos, removeItem, clearCart }}>
       {children}
     </CartContext.Provider>
   );

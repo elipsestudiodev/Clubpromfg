@@ -471,6 +471,12 @@ exports.getOrders = async (req, res) => {
       prisma.order.findMany({
         where,
         include: {
+          items: {
+            select: {
+              id: true,
+              _count: { select: { logos: true } },
+            },
+          },
           customer: {
             select: {
               id: true,
@@ -521,6 +527,18 @@ exports.getOrderById = async (req, res) => {
         customer: true,
         items: {
           include: {
+            logos: {
+              include: {
+                userLogo: {
+                  select: {
+                    id: true,
+                    status: true,
+                    embtrakDesignNumber: true,
+                    originalFileName: true,
+                  },
+                },
+              },
+            },
             product: {
               include: {
                 brand: true,
@@ -715,6 +733,7 @@ exports.getMyOrders = async (req, res) => {
       include: {
         items: {
           include: {
+            logos: true,
             product: {
               select: {
                 id: true,

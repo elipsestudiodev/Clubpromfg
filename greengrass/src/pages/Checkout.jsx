@@ -14,14 +14,118 @@ import {
 import cardImg from "/assets/cpm_club_car.webp";
 import {
   ArrowRight, Trash2, ShoppingCart, Check, CreditCard, Lock, Loader2,
-  ShieldCheck, CheckCircle2, AlertCircle, ChevronRight, ChevronDown, Truck, Zap
+  ShieldCheck, CheckCircle2, AlertCircle, ChevronRight, ChevronDown, Truck, Zap,
+  Image as ImageIcon, Upload, FileText, Plus, X
 } from "lucide-react";
-import { BASE_URL } from "../utils/api";
+import { API_HOST, BASE_URL } from "../utils/api";
+
+const PREVIEWABLE_LOGO_TYPES = new Set(["PNG", "JPG", "JPEG", "WEBP", "SVG"]);
+const ACCEPTED_LOGO_EXTS = ".png,.jpg,.jpeg,.webp,.svg,.pdf,.ai,.eps,.dst";
 
 export default function Checkout() {
   const navigate = useNavigate();
-  const { carts, updateQty, removeItem, clearCart } = useCart();
+  const { carts, updateQty, updateItemLogos, removeItem, clearCart } = useCart();
   const items = carts || []; // flat array of products
+
+  /* ── User Logo Library state (Green Grass) ─────────────── */
+  const [userLogos, setUserLogos] = useState([]);
+  const [logosLoading, setLogosLoading] = useState(false);
+  const [quickUploadItemId, setQuickUploadItemId] = useState(null);
+  const [quickLogoName, setQuickLogoName] = useState("");
+  const [quickLogoFile, setQuickLogoFile] = useState(null);
+  const [quickUploading, setQuickUploading] = useState(false);
+  const [quickUploadError, setQuickUploadError] = useState("");
+
+  const hasLogoEligibleItems = items.some((i) => Boolean(i.logoEligible));
+
+  const fetchUserLogos = useCallback(async () => {
+    const token = localStorage.getItem("token");
+    if (!token) return;
+    setLogosLoading(true);
+    try {
+      const res = await fetch(`${BASE_URL}/logos/my`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setUserLogos((data.logos || []).filter((l) => l.status !== "REJECTED"));
+      }
+    } catch (err) {
+      console.warn("Could not load user logo library:", err);
+    } finally {
+      setLogosLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (hasLogoEligibleItems) {
+      fetchUserLogos();
+    }
+  }, [hasLogoEligibleItems, fetchUserLogos]);
+
+  const toggleItemLogo = (item, logo) => {
+    const maxAllowed = Math.max(1, Number(item.maxLogos || 1));
+    const current = Array.isArray(item.selectedLogos) ? item.selectedLogos : [];
+    const exists = current.some((l) => l.id === logo.id);
+    if (exists) {
+      updateItemLogos(item.id, current.filter((l) => l.id !== logo.id));
+      return;
+    }
+    if (maxAllowed === 1) {
+      updateItemLogos(item.id, [{ id: logo.id, name: logo.name, fileUrl: logo.fileUrl, fileType: logo.fileType, placement: "" }]);
+      return;
+    }
+    if (current.length >= maxAllowed) return;
+    updateItemLogos(item.id, [
+      ...current,
+      { id: logo.id, name: logo.name, fileUrl: logo.fileUrl, fileType: logo.fileType, placement: "" },
+    ]);
+  };
+
+  const updateLogoPlacement = (item, logoId, placement) => {
+    const current = Array.isArray(item.selectedLogos) ? item.selectedLogos : [];
+    updateItemLogos(
+      item.id,
+      current.map((l) => (l.id === logoId ? { ...l, placement } : l))
+    );
+  };
+
+  const handleQuickLogoUpload = async (item) => {
+    setQuickUploadError("");
+    if (!quickLogoFile) {
+      setQuickUploadError("Please select a logo file.");
+      return;
+    }
+    const token = localStorage.getItem("token");
+    if (!token) {
+      setQuickUploadError("Please log in to upload logos.");
+      return;
+    }
+    setQuickUploading(true);
+    try {
+      const fd = new FormData();
+      fd.append("name", quickLogoName.trim() || quickLogoFile.name.replace(/\.[^.]+$/, ""));
+      fd.append("logo", quickLogoFile);
+      const res = await fetch(`${BASE_URL}/logos/my`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}` },
+        body: fd,
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Upload failed");
+
+      const created = data.logo;
+      setUserLogos((prev) => [created, ...prev]);
+      toggleItemLogo(item, created);
+      setQuickUploadItemId(null);
+      setQuickLogoName("");
+      setQuickLogoFile(null);
+    } catch (err) {
+      setQuickUploadError(err.message);
+    } finally {
+      setQuickUploading(false);
+    }
+  };
 
   /* ── Gateway state ──────────────────────────────────────── */
   const [gateway, setGateway]           = useState('dime');
@@ -147,11 +251,16 @@ export default function Checkout() {
     return () => clearTimeout(timer);
   }, [shippingAddress.zip, shippingAddress.state, shippingAddress.country, items]);
 
-  // Keep a stable ref to shippingAddress so submitDimeCharge doesn't change on every keystroke
+  // Keep stable refs so submitDimeCharge doesn't reload Collect.js on logo/placement edits
   const shippingAddressRef = useRef(shippingAddress);
   useEffect(() => {
     shippingAddressRef.current = shippingAddress;
   }, [shippingAddress]);
+
+  const itemsRef = useRef(items);
+  useEffect(() => {
+    itemsRef.current = items;
+  }, [items]);
 
   // Prefill shipping address from logged in user profile / localStorage
   useEffect(() => {
@@ -243,10 +352,11 @@ export default function Checkout() {
       return;
     }
 
+    const currentItems = itemsRef.current || [];
     const currentShipping = shippingAddressRef.current;
     const currentShippingCost = Number(shippingCostRef.current || 0);
     const currentShippingService = shippingServiceNameRef.current || 'Standard Shipping';
-    const currentSubtotal = items.reduce(
+    const currentSubtotal = currentItems.reduce(
       (total, item) => total + Number(item.price) * Number(item.qty || item.quantity || 1),
       0
     );
@@ -260,11 +370,19 @@ export default function Checkout() {
         carrier: chosenCarrier,
         serviceLevel: currentShippingService,
         website: 'greengrass',
-        items: items.map((item) => ({
+        items: currentItems.map((item) => ({
           id:    item.id,
           name:  item.name,
           price: Number(item.price),
           qty:   Number(item.qty || item.quantity || 1),
+          ...(item.logoEligible && Array.isArray(item.selectedLogos) && item.selectedLogos.length > 0
+            ? {
+                selectedLogos: item.selectedLogos.map((l) => ({
+                  id: l.id,
+                  placement: l.placement || null,
+                })),
+              }
+            : {}),
         })),
         shippingAddress: {
           fullName: currentShipping.fullName,
@@ -328,7 +446,7 @@ export default function Checkout() {
       setDimeError('A network error occurred. Please try again.');
       setProcessing(false);
     }
-  }, [subtotal, items, clearCart, navigate]);
+  }, [clearCart, navigate]);
 
   /* ── 3. Load Collect.js when gateway === "dime" ──────────── */
   useEffect(() => {
@@ -663,6 +781,157 @@ export default function Checkout() {
                             <span className="text-gray-500">
                               Per color only{moqQty > 2 ? ` (qty 2–${moqQty - 1} N/A)` : ""}
                             </span>
+                          </div>
+                        )}
+
+                        {/* Custom User Logo Attachment (Green Grass — Soft Coolers, Bag Covers, etc.) */}
+                        {Boolean(item.logoEligible) && (
+                          <div className="pt-2.5 border-t border-gray-200/80 space-y-2">
+                            {(() => {
+                              const maxAllowed = Math.max(1, Number(item.maxLogos || 1));
+                              const attached = Array.isArray(item.selectedLogos) ? item.selectedLogos : [];
+                              const isUploadingThis = quickUploadItemId === item.id;
+
+                              return (
+                                <>
+                                  <div className="flex items-center justify-between gap-2">
+                                    <span className="text-[11px] font-bold text-gray-800 flex items-center gap-1.5">
+                                      <ImageIcon className="w-3.5 h-3.5 text-[#f9c821]" />
+                                      Custom Logo ({attached.length}/{maxAllowed} selected)
+                                    </span>
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setQuickUploadItemId(isUploadingThis ? null : item.id);
+                                        setQuickUploadError("");
+                                        setQuickLogoName("");
+                                        setQuickLogoFile(null);
+                                      }}
+                                      className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-800 hover:text-black"
+                                    >
+                                      {isUploadingThis ? (
+                                        <>
+                                          <X className="w-3 h-3" /> Close
+                                        </>
+                                      ) : (
+                                        <>
+                                          <Plus className="w-3 h-3" /> Upload New Logo
+                                        </>
+                                      )}
+                                    </button>
+                                  </div>
+
+                                  {isUploadingThis && (
+                                    <div className="p-2.5 rounded-lg bg-amber-50 border border-amber-200 space-y-2">
+                                      {quickUploadError && (
+                                        <p className="text-[11px] text-red-600">{quickUploadError}</p>
+                                      )}
+                                      <input
+                                        type="text"
+                                        placeholder="Logo name (e.g. Club Crest)"
+                                        value={quickLogoName}
+                                        onChange={(e) => setQuickLogoName(e.target.value)}
+                                        className="w-full px-2.5 py-1.5 text-xs border border-gray-300 rounded-md bg-white"
+                                      />
+                                      <input
+                                        type="file"
+                                        accept={ACCEPTED_LOGO_EXTS}
+                                        onChange={(e) => {
+                                          const f = e.target.files?.[0] || null;
+                                          setQuickLogoFile(f);
+                                          if (f && !quickLogoName.trim()) {
+                                            setQuickLogoName(f.name.replace(/\.[^.]+$/, ""));
+                                          }
+                                        }}
+                                        className="w-full text-[11px]"
+                                      />
+                                      <div className="flex items-center justify-between gap-2">
+                                        <span className="text-[10px] text-gray-500">
+                                          PNG, JPG, SVG, PDF, AI, EPS, DST
+                                        </span>
+                                        <button
+                                          type="button"
+                                          disabled={quickUploading || !quickLogoFile}
+                                          onClick={() => handleQuickLogoUpload(item)}
+                                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-[#f9c821] hover:bg-[#e8b71d] text-black text-[11px] font-bold disabled:opacity-50"
+                                        >
+                                          <Upload className="w-3 h-3" />
+                                          {quickUploading ? "Uploading..." : "Upload & Attach"}
+                                        </button>
+                                      </div>
+                                    </div>
+                                  )}
+
+                                  {logosLoading ? (
+                                    <p className="text-[11px] text-gray-400">Loading your Logo Library...</p>
+                                  ) : userLogos.length === 0 ? (
+                                    <p className="text-[11px] text-gray-500">
+                                      No saved logos yet. Click <strong>+ Upload New Logo</strong> above or manage logos in your{" "}
+                                      <button
+                                        type="button"
+                                        onClick={() => navigate("/profile?tab=logos")}
+                                        className="underline text-amber-800 font-semibold"
+                                      >
+                                        Logo Library
+                                      </button>
+                                      .
+                                    </p>
+                                  ) : (
+                                    <div className="flex flex-wrap gap-1.5">
+                                      {userLogos.map((logo) => {
+                                        const isSelected = attached.some((l) => l.id === logo.id);
+                                        const isImg = PREVIEWABLE_LOGO_TYPES.has((logo.fileType || "").toUpperCase());
+                                        const limitReached = !isSelected && maxAllowed > 1 && attached.length >= maxAllowed;
+                                        return (
+                                          <button
+                                            key={logo.id}
+                                            type="button"
+                                            disabled={limitReached}
+                                            onClick={() => toggleItemLogo(item, logo)}
+                                            className={`inline-flex items-center gap-1.5 px-2 py-1 rounded-lg border text-[11px] font-medium transition disabled:opacity-40 ${
+                                              isSelected
+                                                ? "bg-[#f9c821]/25 border-[#f9c821] text-black shadow-xs"
+                                                : "bg-white border-gray-300 text-gray-700 hover:border-amber-400"
+                                            }`}
+                                          >
+                                            {isImg ? (
+                                              <img
+                                                src={`${API_HOST}${logo.fileUrl}`}
+                                                alt={logo.name}
+                                                className="w-4 h-4 object-contain rounded bg-white"
+                                              />
+                                            ) : (
+                                              <FileText className="w-3.5 h-3.5 text-amber-600" />
+                                            )}
+                                            <span className="max-w-[110px] truncate">{logo.name}</span>
+                                            {isSelected && <Check className="w-3 h-3 text-emerald-700 shrink-0" />}
+                                          </button>
+                                        );
+                                      })}
+                                    </div>
+                                  )}
+
+                                  {attached.length > 0 && (
+                                    <div className="space-y-1.5 pt-1">
+                                      {attached.map((sel, idx) => (
+                                        <div key={sel.id} className="flex items-center gap-2 text-[11px]">
+                                          <span className="font-semibold text-gray-700 shrink-0">
+                                            Logo {attached.length > 1 ? `#${idx + 1}` : ""}: {sel.name}
+                                          </span>
+                                          <input
+                                            type="text"
+                                            placeholder="Placement note (optional, e.g. Front)"
+                                            value={sel.placement || ""}
+                                            onChange={(e) => updateLogoPlacement(item, sel.id, e.target.value)}
+                                            className="flex-1 px-2 py-0.5 text-[11px] border border-gray-300 rounded bg-white"
+                                          />
+                                        </div>
+                                      ))}
+                                    </div>
+                                  )}
+                                </>
+                              );
+                            })()}
                           </div>
                         )}
                       </div>

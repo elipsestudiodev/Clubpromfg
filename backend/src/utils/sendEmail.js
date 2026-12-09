@@ -81,10 +81,18 @@ const sendOrderConfirmationEmail = async ({
     const price = Number(item.price || item.priceAtOrder || 0).toFixed(2);
     const lineTotal = (Number(price) * Number(qty)).toFixed(2);
 
+    const logosList = Array.isArray(item.logos) ? item.logos : [];
+    const logosHtml = logosList.length > 0
+      ? `<div style="margin-top: 4px; font-size: 12px; color: #555;">Custom Logo${logosList.length > 1 ? "s" : ""}: ${logosList
+          .map((l) => `${l.logoName} (${l.fileType}${l.placement ? ` — ${l.placement}` : ""})`)
+          .join(", ")}</div>`
+      : "";
+
     return `
       <tr>
         <td style="padding: 12px 0; border-bottom: 1px solid #f0f0f0; color: #222;">
           <div style="font-weight: 600; font-size: 14px;">${name}</div>
+          ${logosHtml}
         </td>
         <td style="padding: 12px 0; border-bottom: 1px solid #f0f0f0; text-align: center; color: #666; font-size: 14px;">
           ${qty}

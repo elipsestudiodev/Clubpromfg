@@ -19,13 +19,20 @@ import {
   RotateCw,
   ChevronDown,
   ChevronUp,
+  Image as ImageIcon,
+  FileText,
 } from "lucide-react";
-import { api, BASE_IMAGE_URL, BASE_URL } from "../utils/api";
+import { api, API_HOST, BASE_IMAGE_URL, BASE_URL } from "../utils/api";
 import { useCart } from "../context/CartContext";
+import LogoLibraryPanel from "../components/LogoLibraryPanel";
 
 export default function Profile() {
   const navigate = useNavigate();
-  const [activeTab, setActiveTab] = useState("edit"); // "edit", "orders", "password", "savebuilds"
+  const [activeTab, setActiveTab] = useState(() => {
+    const params = new URLSearchParams(window.location.search);
+    const t = params.get("tab");
+    return ["edit", "orders", "logos", "password", "savebuilds"].includes(t) ? t : "edit";
+  });
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -290,6 +297,17 @@ export default function Profile() {
               </button>
 
               <button
+                onClick={() => setActiveTab("logos")}
+                className={`w-full flex items-center gap-4 px-6 py-4 rounded-xl text-left transition-all ${activeTab === "logos"
+                  ? "bg-black/20 text-black font-semibold shadow-md"
+                  : "text-black/80 hover:bg-black/10"
+                  }`}
+              >
+                <ImageIcon className="h-6 w-6" />
+                <span className="text-lg">Logo Library</span>
+              </button>
+
+              <button
                 onClick={() => setActiveTab("password")}
                 className={`w-full flex items-center gap-4 px-6 py-4 rounded-xl text-left transition-all ${activeTab === "password"
                   ? "bg-black/20 text-black font-semibold shadow-md"
@@ -411,6 +429,8 @@ export default function Profile() {
                 </form>
               </>
             )}
+
+            {activeTab === "logos" && <LogoLibraryPanel />}
 
             {activeTab === "password" && (
               <>
@@ -825,6 +845,33 @@ export default function Profile() {
                                             Qty: <span className="font-medium text-gray-700">{item.quantity}</span>
                                             {prod?.sku && ` • SKU: ${prod.sku}`}
                                           </p>
+                                          {item.logos && item.logos.length > 0 && (
+                                            <div className="flex flex-wrap gap-1.5 mt-1.5">
+                                              {item.logos.map((logo) => {
+                                                const isImg = ["PNG", "JPG", "JPEG", "WEBP", "SVG"].includes(
+                                                  (logo.fileType || "").toUpperCase()
+                                                );
+                                                return (
+                                                  <span
+                                                    key={logo.id}
+                                                    className="inline-flex items-center gap-1.5 text-[11px] bg-amber-50 border border-amber-200 text-amber-900 px-2 py-0.5 rounded-md font-medium"
+                                                  >
+                                                    {isImg ? (
+                                                      <img
+                                                        src={`${API_HOST}${logo.fileUrl}`}
+                                                        alt={logo.logoName}
+                                                        className="w-4 h-4 object-contain rounded bg-white"
+                                                      />
+                                                    ) : (
+                                                      <FileText className="w-3.5 h-3.5 text-amber-600" />
+                                                    )}
+                                                    {logo.logoName}
+                                                    {logo.placement ? ` (${logo.placement})` : ""}
+                                                  </span>
+                                                );
+                                              })}
+                                            </div>
+                                          )}
                                         </div>
                                       </div>
 

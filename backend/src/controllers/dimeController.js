@@ -139,19 +139,102 @@ exports.dimeCharge = async (req, res) => {
       }
     }
 
-    // Apply server-verified MOQ wholesale discount pricing per product/color
-    const pricedItems = parsedItems.map((item) => {
+    // ── Validate Custom User Logos (GreenGrass Logo Library) ─────────────────
+    const requestedLogoIds = new Set();
+    for (const item of parsedItems) {
+      const rawIds = Array.isArray(item.logoIds)
+        ? item.logoIds
+        : Array.isArray(item.selectedLogos)
+        ? item.selectedLogos.map((l) => (typeof l === "object" ? l.id : l))
+        : [];
+      for (const lid of rawIds) {
+        const numId = Number(lid);
+        if (Number.isInteger(numId) && numId > 0) requestedLogoIds.add(numId);
+      }
+    }
+
+    const customerLogoMap = new Map();
+    if (requestedLogoIds.size > 0) {
+      const foundLogos = await prisma.userLogo.findMany({
+        where: {
+          id: { in: Array.from(requestedLogoIds) },
+          customerId,
+        },
+      });
+      for (const logo of foundLogos) {
+        customerLogoMap.set(logo.id, logo);
+      }
+    }
+
+    // Apply server-verified MOQ wholesale discount pricing + attach validated logos
+    const pricedItems = [];
+    for (const item of parsedItems) {
       const pId = Number(item.id);
       const product = products.find((p) => p.id === pId);
       const totalQtyForProduct = requestedQtyByProduct[pId] || item.qty;
       const effectivePrice = product
         ? getEffectiveUnitPrice(product, totalQtyForProduct)
         : Number(item.price);
-      return {
+
+      const rawLogoEntries = Array.isArray(item.selectedLogos)
+        ? item.selectedLogos
+        : Array.isArray(item.logoIds)
+        ? item.logoIds.map((id) => ({ id }))
+        : [];
+
+      const uniqueSeen = new Set();
+      const resolvedLogos = [];
+      for (const entry of rawLogoEntries) {
+        const lid = Number(typeof entry === "object" ? entry?.id : entry);
+        if (!Number.isInteger(lid) || lid <= 0 || uniqueSeen.has(lid)) continue;
+        uniqueSeen.add(lid);
+        const logoRec = customerLogoMap.get(lid);
+        if (!logoRec) {
+          return res.status(400).json({
+            success: false,
+            message: `One or more selected logos were not found in your Logo Library.`,
+          });
+        }
+        if (logoRec.status === "REJECTED") {
+          return res.status(400).json({
+            success: false,
+            message: `Logo "${logoRec.name}" was rejected and cannot be used on an order. Please select another logo.`,
+          });
+        }
+        resolvedLogos.push({
+          userLogoId: logoRec.id,
+          logoName: logoRec.name,
+          fileUrl: logoRec.fileUrl,
+          fileType: logoRec.fileType,
+          placement:
+            typeof entry === "object" && entry?.placement
+              ? String(entry.placement).trim().slice(0, 120)
+              : null,
+        });
+      }
+
+      if (resolvedLogos.length > 0 && product) {
+        if (!product.logoEligible) {
+          return res.status(400).json({
+            success: false,
+            message: `"${product.name}" does not support custom logo embroidery/decoration.`,
+          });
+        }
+        const allowedMax = Math.max(1, Number(product.maxLogos || 1));
+        if (resolvedLogos.length > allowedMax) {
+          return res.status(400).json({
+            success: false,
+            message: `"${product.name}" supports a maximum of ${allowedMax} custom logo${allowedMax > 1 ? "s" : ""}.`,
+          });
+        }
+      }
+
+      pricedItems.push({
         ...item,
         price: effectivePrice,
-      };
-    });
+        logos: resolvedLogos,
+      });
+    }
 
     const shippingCost = parseFloat(shippingAddress?.shippingCost || 0);
     const verifiedSubtotal = pricedItems.reduce(
@@ -272,10 +355,23 @@ exports.dimeCharge = async (req, res) => {
                 productId:    Number(item.id),
                 quantity:     item.qty,
                 priceAtOrder: Number(item.price),
+                ...(item.logos?.length
+                  ? {
+                      logos: {
+                        create: item.logos.map((l) => ({
+                          userLogoId: l.userLogoId,
+                          logoName:   l.logoName,
+                          fileUrl:    l.fileUrl,
+                          fileType:   l.fileType,
+                          placement:  l.placement || null,
+                        })),
+                      },
+                    }
+                  : {}),
               })),
             },
           },
-          include: { items: true },
+          include: { items: { include: { logos: true } } },
         });
 
         console.log("Dime order created in DB:", order.id, "| txn:", transactionId);
@@ -325,6 +421,16 @@ exports.dimeCharge = async (req, res) => {
                 sku:      product?.sku || "",
                 quantity: item.qty,
                 price:    Number(item.price).toFixed(2),
+                ...(item.logos?.length
+                  ? {
+                      custom_logos: item.logos.map((l) => ({
+                        name: l.logoName,
+                        file_type: l.fileType,
+                        file_url: l.fileUrl,
+                        placement: l.placement || null,
+                      })),
+                    }
+                  : {}),
               };
             }),
           });

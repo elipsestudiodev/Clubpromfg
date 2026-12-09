@@ -37,6 +37,8 @@ const productSchema = z.object({
   moqQuantity: z.coerce.number().int().min(2).optional().default(6),
   moqDiscountPercent: z.coerce.number().min(0).max(500).optional().default(10),
   moqPricingMode: z.enum(["DISCOUNT", "SURCHARGE"]).optional().default("DISCOUNT"),
+  logoEligible: z.boolean().optional().default(false),
+  maxLogos: z.coerce.number().int().min(1).max(10).optional().default(1),
   brandId: z.string().min(1, "Brand is required"),
   modelId: z.string().min(1, "Model is required"),
   typeId: z.string().min(1, "Product type is required"),
@@ -159,6 +161,8 @@ export default function AddProduct() {
       moqQuantity: 6,
       moqDiscountPercent: 10,
       moqPricingMode: "DISCOUNT",
+      logoEligible: false,
+      maxLogos: 1,
       brandId: "",
       modelId: "",
       typeId: "",
@@ -187,6 +191,7 @@ export default function AddProduct() {
   const watchedMoqQuantity = form.watch("moqQuantity");
   const watchedMoqDiscount = form.watch("moqDiscountPercent");
   const watchedMoqPricingMode = form.watch("moqPricingMode");
+  const watchedLogoEligible = form.watch("logoEligible");
   const watchedRegularPrice = form.watch("regularPrice");
   const watchedSalePrice = form.watch("salePrice");
 
@@ -287,6 +292,8 @@ export default function AddProduct() {
       formData.append("moqPricingMode", data.moqPricingMode || "DISCOUNT");
       const maxMoqPct = data.moqPricingMode === "SURCHARGE" ? 500 : 90;
       formData.append("moqDiscountPercent", Math.min(maxMoqPct, Math.max(0, parseFloat(data.moqDiscountPercent ?? 10) || 0)));
+      formData.append("logoEligible", data.logoEligible ? "true" : "false");
+      formData.append("maxLogos", Math.min(10, Math.max(1, parseInt(data.maxLogos, 10) || 1)));
       formData.append("brandId", Number(data.brandId));
       formData.append("modelId", Number(data.modelId));
       formData.append("typeId", Number(data.typeId));
@@ -635,6 +642,64 @@ export default function AddProduct() {
                           </div>
                         );
                       })()}
+                    </div>
+                  )}
+                </div>
+
+                {/* Custom User Logo / Embroidery Settings (Green Grass) */}
+                <div className="md:col-span-2 rounded-lg border border-blue-200 bg-blue-50/50 dark:bg-blue-950/20 dark:border-blue-800/40 p-4 space-y-3">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div>
+                      <h4 className="text-sm font-semibold text-foreground">
+                        Custom User Logo / Embroidery (Green Grass)
+                      </h4>
+                      <p className="text-xs text-muted-foreground">
+                        Enable for decorated items (e.g., Bag Covers = 1 logo, Soft Coolers = 2+ logos). Keep disabled for standard enclosures.
+                      </p>
+                    </div>
+                    <FormField
+                      control={form.control}
+                      name="logoEligible"
+                      render={({ field }) => (
+                        <FormItem className="flex items-center gap-2 space-y-0 shrink-0">
+                          <FormControl>
+                            <input
+                              type="checkbox"
+                              checked={Boolean(field.value)}
+                              onChange={(e) => field.onChange(e.target.checked)}
+                              className="h-4 w-4 rounded border-gray-300 accent-blue-600 cursor-pointer"
+                            />
+                          </FormControl>
+                          <FormLabel className="text-sm font-medium cursor-pointer">
+                            Allow Custom Logos
+                          </FormLabel>
+                        </FormItem>
+                      )}
+                    />
+                  </div>
+                  {watchedLogoEligible && (
+                    <div className="pt-2 border-t border-blue-200/70 dark:border-blue-800/40 max-w-xs">
+                      <FormField
+                        control={form.control}
+                        name="maxLogos"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>Maximum Logos Allowed per Item</FormLabel>
+                            <FormControl>
+                              <Input
+                                type="number"
+                                min="1"
+                                max="10"
+                                step="1"
+                                placeholder="1"
+                                {...field}
+                                value={field.value ?? 1}
+                              />
+                            </FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
                     </div>
                   )}
                 </div>

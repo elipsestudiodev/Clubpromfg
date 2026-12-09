@@ -41,6 +41,7 @@ const heroSectionRoutes = require("./src/routes/heroSectoinRoutes");
 const catalogSyncRoutes = require("./src/routes/catalogSyncRoutes");
 const dimeRoutes = require("./src/routes/dimeRoutes");
 const shippingRoutes = require("./src/routes/shippingRoutes");
+const logoRoutes = require("./src/routes/logoRoutes");
 
 
 
@@ -125,6 +126,7 @@ app.use("/api", orderRoutes);
 app.use("/api", warrantyRoutes);
 app.use("/api", dimeRoutes);
 app.use("/api/shipping", shippingRoutes);
+app.use("/api", logoRoutes);
 
 
 

@@ -489,6 +489,7 @@ class FishbowlService {
           qty,
           price,
           locationGroup: targetLocationGroup,
+          logos: Array.isArray(item.logos) ? item.logos : [],
         });
       }
 
@@ -519,9 +520,23 @@ class FishbowlService {
         const [locGroup, locItems] = locationEntries[idx];
         const isDR = String(locGroup).toUpperCase().includes('DR') || String(locGroup).toUpperCase().includes('DOMINICAN');
         const currentSoNum = isSplitLocationOrder && idx > 0 ? `${soNum}-${clean(locGroup)}` : soNum;
-        const soNote = isDR
-          ? 'Paid via Credit Card (Website - DR Warehouse)'
-          : 'Paid via Credit Card (Website)';
+        const logoSummaryParts = locItems
+          .filter((r) => Array.isArray(r.logos) && r.logos.length > 0)
+          .map(
+            (r) =>
+              `${r.partNumber}: ${r.logos
+                .map((l) => `${l.logoName} (${l.fileType}${l.placement ? ` - ${l.placement}` : ''})`)
+                .join(', ')}`
+          );
+        const logoNoteSuffix =
+          logoSummaryParts.length > 0
+            ? ` | Custom Logos: ${clean(logoSummaryParts.join('; '))}`
+            : '';
+        const soNote = (
+          isDR
+            ? 'Paid via Credit Card (Website - DR Warehouse)'
+            : 'Paid via Credit Card (Website)'
+        ) + logoNoteSuffix;
 
         const rows = [];
         // 1. Order Header Row (Flag: "SO")

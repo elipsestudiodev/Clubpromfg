@@ -138,7 +138,7 @@ export default function ProductDetails() {
       if (isNaN(processedValue)) processedValue = null;
     }
     // Integer fields
-    else if (["stock", "brandId", "modelId", "typeId", "moqQuantity"].includes(field)) {
+    else if (["stock", "brandId", "modelId", "typeId", "moqQuantity", "maxLogos"].includes(field)) {
       processedValue = value === "" ? null : parseInt(value, 10);
       if (isNaN(processedValue)) processedValue = null;
 
@@ -148,7 +148,7 @@ export default function ProductDetails() {
       }
     }
     // Boolean fields
-    else if (field === "moqEnabled") {
+    else if (field === "moqEnabled" || field === "logoEligible") {
       processedValue = Boolean(value);
     }
     // All other fields → string
@@ -209,6 +209,8 @@ export default function ProductDetails() {
         "moqQuantity",
         "moqDiscountPercent",
         "moqPricingMode",
+        "logoEligible",
+        "maxLogos",
         "color",
         "brandId",
         "modelId",
@@ -577,6 +579,46 @@ export default function ProductDetails() {
               </div>
             )}
           </div>
+
+          {/* Custom User Logo / Embroidery Settings (Green Grass) */}
+          <div className="md:col-span-2 rounded-lg border border-blue-200 bg-blue-50/50 dark:bg-blue-950/20 dark:border-blue-800/40 p-4 space-y-3">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div>
+                <h4 className="text-sm font-semibold text-foreground">
+                  Custom User Logo / Embroidery (Green Grass)
+                </h4>
+                <p className="text-xs text-muted-foreground">
+                  Enable for decorated items (e.g., Bag Covers = 1 logo, Soft Coolers = 2+ logos). Keep disabled for standard enclosures.
+                </p>
+              </div>
+              <label className="flex items-center gap-2 text-sm font-medium cursor-pointer shrink-0">
+                <input
+                  type="checkbox"
+                  checked={Boolean(editedProduct.logoEligible)}
+                  onChange={(e) => handleFieldChange("logoEligible", e.target.checked)}
+                  disabled={isSubmitting}
+                  className="h-4 w-4 rounded border-gray-300 accent-blue-600 cursor-pointer"
+                />
+                Allow Custom Logos
+              </label>
+            </div>
+            {Boolean(editedProduct.logoEligible) && (
+              <div className="pt-2 border-t border-blue-200/70 dark:border-blue-800/40 max-w-xs">
+                <Label htmlFor="maxLogos">Maximum Logos Allowed per Item</Label>
+                <Input
+                  id="maxLogos"
+                  type="number"
+                  min="1"
+                  max="10"
+                  step="1"
+                  value={editedProduct.maxLogos ?? 1}
+                  onChange={(e) => handleFieldChange("maxLogos", e.target.value)}
+                  disabled={isSubmitting}
+                />
+              </div>
+            )}
+          </div>
+
           <div className="md:col-span-2">
             <Label htmlFor="description">Description</Label>
             <Textarea

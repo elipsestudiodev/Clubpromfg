@@ -35,6 +35,8 @@ const createProduct = async (req, res) => {
       moqQuantity,
       moqDiscountPercent,
       moqPricingMode,
+      logoEligible,
+      maxLogos,
     } = req.body;
 
     if (!name || !regularPrice || !brandId || !modelId || !typeId) {
@@ -58,6 +60,8 @@ const createProduct = async (req, res) => {
     const parsedMoqDiscountPercent = moqDiscountPercent !== undefined && moqDiscountPercent !== "" && moqDiscountPercent !== null
       ? Math.min(maxMoqPct, Math.max(0, parseFloat(moqDiscountPercent) || 0))
       : 10;
+    const parsedLogoEligible = logoEligible === true || logoEligible === "true" || logoEligible === "1" || logoEligible === 1;
+    const parsedMaxLogos = Math.min(10, Math.max(1, parseInt(maxLogos, 10) || 1));
 
     // Validation
     if (isNaN(parsedRegularPrice) || parsedRegularPrice <= 0) {
@@ -88,6 +92,8 @@ const createProduct = async (req, res) => {
         moqQuantity: parsedMoqQuantity,
         moqDiscountPercent: parsedMoqDiscountPercent,
         moqPricingMode: parsedMoqPricingMode,
+        logoEligible: parsedLogoEligible,
+        maxLogos: parsedMaxLogos,
         color: color?.trim() || null,
         brandId: parsedBrandId,
         modelId: parsedModelId,
@@ -145,6 +151,7 @@ const updateProduct = async (req, res) => {
     weightLb, lengthIn, widthIn, heightIn, description, seoTitle,
     seoDescription, seoKeywords, slug, imgAltOne, imgAltTwo, imgAltThree, imgAltFour,
     moqEnabled, moqQuantity, moqDiscountPercent, moqPricingMode,
+    logoEligible, maxLogos,
   } = req.body;
 
   try {
@@ -196,6 +203,12 @@ const updateProduct = async (req, res) => {
       const effectiveMode = updateData.moqPricingMode || existing.moqPricingMode || "DISCOUNT";
       const maxPct = effectiveMode === "SURCHARGE" ? 500 : 90;
       updateData.moqDiscountPercent = Math.min(maxPct, Math.max(0, parseFloat(moqDiscountPercent) || 0));
+    }
+    if (logoEligible !== undefined) {
+      updateData.logoEligible = logoEligible === true || logoEligible === "true" || logoEligible === "1" || logoEligible === 1;
+    }
+    if (maxLogos !== undefined && maxLogos !== "") {
+      updateData.maxLogos = Math.min(10, Math.max(1, parseInt(maxLogos, 10) || 1));
     }
     if (color !== undefined) updateData.color = color?.trim() || null;
     if (brandId !== undefined) updateData.brandId = parseInt(brandId, 10);
