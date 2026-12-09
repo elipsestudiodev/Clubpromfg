@@ -3,6 +3,14 @@ import { useParams, Link } from "react-router-dom";
 import { BASE_API, API_HOST } from "../utils/api";
 import { ArrowLeft, ArrowRight, ChevronRight } from "lucide-react";
 import { useCart } from "../context/CartContext";
+import {
+  getMoqConfig,
+  getBasePrice,
+  getEffectiveUnitPrice,
+  getNextAllowedQty,
+  getPrevAllowedQty,
+  isMoqDiscountActive,
+} from "../utils/moq";
 import SEO from "../components/common/SEO";
 
 export default function ProductDetail() {
@@ -298,74 +306,127 @@ export default function ProductDetail() {
             />
 
 
-            <div className="flex items-baseline gap-3">
-              <span className="text-4xl md:text-5xl font-bold text-[#f9c821]">
-                $
-                {(
-                  product.regularPrice && parseFloat(product.regularPrice) > 0
-                    ? parseFloat(product.regularPrice)
-                    : parseFloat(product.regularPrice || 0)
-                ).toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 0 })}
-              </span>
+            {(() => {
+              const { enabled: moqEnabled, moqQty, discountPercent } = getMoqConfig(product);
+              const basePrice = getBasePrice(product);
+              const activeUnitPrice = getEffectiveUnitPrice(product, quantity);
+              const moqDiscounted = isMoqDiscountActive(product, quantity);
+              const wholesaleUnitPrice = getEffectiveUnitPrice(product, moqQty);
 
-            </div>
+              return (
+                <>
+                  <div className="flex items-baseline gap-3 mb-2">
+                    <span className="text-4xl md:text-5xl font-bold text-[#f9c821]">
+                      ${activeUnitPrice.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                    </span>
+                    <span className="text-sm text-gray-500">/ pc</span>
+                    {moqDiscounted && (
+                      <>
+                        <span className="text-lg text-gray-400 line-through">
+                          ${basePrice.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                        </span>
+                        <span className="text-xs font-bold bg-emerald-100 text-emerald-800 px-2.5 py-1 rounded-full">
+                          {discountPercent}% WHOLESALE OFF
+                        </span>
+                      </>
+                    )}
+                  </div>
 
-            <div className="flex items-center gap-4 mb-6">
-              <span className="font-medium">Quantity</span>
+                  {moqEnabled && (
+                    <div className="mb-5 p-3.5 rounded-xl border border-amber-200 bg-amber-50/70 space-y-2.5">
+                      <div className="flex flex-wrap gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setQuantity(1)}
+                          className={`px-3.5 py-2 rounded-lg text-sm font-semibold border transition cursor-pointer ${
+                            quantity === 1
+                              ? "bg-[#f9c821] text-black border-[#f9c821] shadow-sm"
+                              : "bg-white text-gray-700 border-gray-300 hover:border-amber-400"
+                          }`}
+                        >
+                          1 pc — ${basePrice.toFixed(2)}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setQuantity(quantity >= moqQty ? quantity : moqQty)}
+                          className={`px-3.5 py-2 rounded-lg text-sm font-semibold border transition cursor-pointer ${
+                            quantity >= moqQty
+                              ? "bg-emerald-600 text-white border-emerald-600 shadow-sm"
+                              : "bg-white text-gray-700 border-gray-300 hover:border-emerald-500"
+                          }`}
+                        >
+                          {moqQty}+ pcs (Save {discountPercent}%) — ${wholesaleUnitPrice.toFixed(2)}/ea
+                        </button>
+                      </div>
+                      <p className="text-xs text-amber-900/80">
+                        Wholesale MOQ: Order <strong>1 pc</strong> at regular price or <strong>{moqQty}+ pcs</strong> for <strong>{discountPercent}% off</strong>
+                        {moqQty > 2 ? ` (quantities 2–${moqQty - 1} are not available)` : ""}. MOQ applies per color and cannot be combined.
+                      </p>
+                    </div>
+                  )}
 
-              <div className="flex items-center border rounded-lg overflow-hidden">
-                <button
-                  onClick={() => setQuantity((q) => Math.max(1, q - 1))}
-                  className="px-4 py-2 text-lg hover:bg-gray-100"
-                >
-                  −
-                </button>
+                  <div className="flex items-center gap-4 mb-6">
+                    <span className="font-medium">Quantity</span>
 
-                <span className="px-5 font-medium">{quantity}</span>
+                    <div className="flex items-center border rounded-lg overflow-hidden">
+                      <button
+                        type="button"
+                        onClick={() => setQuantity((q) => getPrevAllowedQty(q, product))}
+                        className="px-4 py-2 text-lg hover:bg-gray-100"
+                      >
+                        −
+                      </button>
 
-                <button
-                  onClick={() => {
+                      <span className="px-5 font-medium">{quantity}</span>
 
-                    setQuantity((q) => q + 1)
+                      <button
+                        type="button"
+                        onClick={() => setQuantity((q) => getNextAllowedQty(q, product))}
+                        className="px-4 py-2 text-lg hover:bg-gray-100"
+                      >
+                        +
+                      </button>
+                    </div>
 
+                    {quantity > 1 && (
+                      <span className="text-sm font-semibold text-gray-700">
+                        Total: ${(activeUnitPrice * quantity).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                      </span>
+                    )}
+                  </div>
 
-                  }}
-                  className="px-4 py-2 text-lg hover:bg-gray-100"
-                >
-                  +
-                </button>
-              </div>
-            </div>
+                  <button
+                    onClick={() => {
+                      if (isOutOfStock) return;
+                      setAdded(true);
+                      setTimeout(() => setAdded(false), 1800);
 
-            <button
-              onClick={() => {
-                if (isOutOfStock) return;
-                const priceToUse = product.salePrice && parseFloat(product.salePrice) > 0
-                  ? parseFloat(product.salePrice)
-                  : parseFloat(product.regularPrice || 0);
-
-                setAdded(true);
-                setTimeout(() => setAdded(false), 1800);
-
-                addToCart({
-                  id: product.id,
-                  name: product.name,
-                  sku: product.sku,
-                  price: priceToUse,
-                  image: `${API_HOST}/uploads/products/${images[0]}`,
-                  quantity: quantity
-                })
-              }}
-              disabled={isOutOfStock}
-              className={`w-full py-5 text-xl font-bold rounded-xl transition shadow-lg ${isOutOfStock
-                ? "bg-gray-400 text-white cursor-not-allowed"
-                : added
-                  ? "bg-green-500 text-white"
-                  : "bg-[#f9c821] hover:bg-yellow-500 text-white"
-                }`}
-            >
-              {isOutOfStock ? "Out of Stock" : added ? "Added to Cart ✓" : "Add to Cart"}
-            </button>
+                      addToCart({
+                        id: product.id,
+                        name: product.name,
+                        sku: product.sku,
+                        basePrice,
+                        price: activeUnitPrice,
+                        moqEnabled,
+                        moqQuantity: moqQty,
+                        moqDiscountPercent: discountPercent,
+                        image: `${API_HOST}/uploads/products/${images[0]}`,
+                        quantity: quantity,
+                      });
+                    }}
+                    disabled={isOutOfStock}
+                    className={`w-full py-5 text-xl font-bold rounded-xl transition shadow-lg ${isOutOfStock
+                      ? "bg-gray-400 text-white cursor-not-allowed"
+                      : added
+                        ? "bg-green-500 text-white"
+                        : "bg-[#f9c821] hover:bg-yellow-500 text-white"
+                      }`}
+                  >
+                    {isOutOfStock ? "Out of Stock" : added ? "Added to Cart ✓" : "Add to Cart"}
+                  </button>
+                </>
+              );
+            })()}
 
             <div className="mt-8 text-sm text-gray-500">
               <p>Brand: {product.brand.name}</p>

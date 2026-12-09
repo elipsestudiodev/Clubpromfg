@@ -86,6 +86,9 @@ model Product {
   stock        Int         @default(0)
   salePrice    Decimal?    @db.Decimal(10, 2)
   regularPrice Decimal     @db.Decimal(10, 2)
+  moqEnabled         Boolean  @default(false)
+  moqQuantity        Int      @default(6)
+  moqDiscountPercent Decimal  @default(10.00) @db.Decimal(5, 2)
   color        String? // Only used for Enclosure products
   imageOne     String?
   imgAltOne    String?

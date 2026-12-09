@@ -1,10 +1,17 @@
 import { X } from "lucide-react";
 import { useCart } from "../../context/CartContext";
 import { Link, useNavigate } from "react-router-dom";
+import {
+  getNextAllowedQty,
+  getPrevAllowedQty,
+  isMoqDiscountActive,
+  getBasePrice,
+  getMoqConfig,
+} from "../../utils/moq";
 
 const CartSidebar = ({ isOpen, onClose }) => {
   const navigate = useNavigate();
-  const { cartItems, removeFromCart } = useCart();
+  const { cartItems, updateQuantity, removeFromCart } = useCart();
 
   const subtotal = cartItems.reduce(
     (sum, item) => sum + item.price * item.quantity,
@@ -50,9 +57,37 @@ const CartSidebar = ({ isOpen, onClose }) => {
                 <div className="flex-1">
                   <h3 className="font-medium">{item.name}</h3>
 
-                  <p className="text-sm text-gray-500">Qty: {item.quantity}</p>
+                  <div className="flex items-center gap-2 mt-1.5">
+                    <button
+                      type="button"
+                      onClick={() => updateQuantity(item.id, getPrevAllowedQty(item.quantity, item), "down")}
+                      className="w-6 h-6 flex items-center justify-center border rounded hover:bg-gray-100 text-sm font-bold"
+                    >
+                      −
+                    </button>
+                    <span className="text-sm font-medium min-w-[20px] text-center">{item.quantity}</span>
+                    <button
+                      type="button"
+                      onClick={() => updateQuantity(item.id, getNextAllowedQty(item.quantity, item), "up")}
+                      className="w-6 h-6 flex items-center justify-center border rounded hover:bg-gray-100 text-sm font-bold"
+                    >
+                      +
+                    </button>
+                    {isMoqDiscountActive(item, item.quantity) && (
+                      <span className="text-[10px] font-bold bg-emerald-100 text-emerald-800 px-1.5 py-0.5 rounded">
+                        {getMoqConfig(item).discountPercent}% OFF
+                      </span>
+                    )}
+                  </div>
 
-                  <p className="font-bold text-[#f9c821]">${item.price}</p>
+                  <div className="flex items-center gap-2 mt-1">
+                    <p className="font-bold text-[#f9c821]">${Number(item.price).toFixed(2)}</p>
+                    {isMoqDiscountActive(item, item.quantity) && (
+                      <span className="text-xs text-gray-400 line-through">
+                        ${getBasePrice(item).toFixed(2)}
+                      </span>
+                    )}
+                  </div>
 
                   <button
                     onClick={() => removeFromCart(item.id)}

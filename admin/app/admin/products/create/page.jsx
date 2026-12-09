@@ -33,6 +33,9 @@ const productSchema = z.object({
   regularPrice: z.coerce.number().min(0.01, "Regular price must be greater than 0"),
   salePrice: z.coerce.number().min(0).optional(),
   stock: z.coerce.number().int().min(0).optional(),
+  moqEnabled: z.boolean().optional().default(false),
+  moqQuantity: z.coerce.number().int().min(2).optional().default(6),
+  moqDiscountPercent: z.coerce.number().min(0).max(90).optional().default(10),
   brandId: z.string().min(1, "Brand is required"),
   modelId: z.string().min(1, "Model is required"),
   typeId: z.string().min(1, "Product type is required"),
@@ -151,6 +154,9 @@ export default function AddProduct() {
       regularPrice: "",
       salePrice: "",
       stock: "",
+      moqEnabled: false,
+      moqQuantity: 6,
+      moqDiscountPercent: 10,
       brandId: "",
       modelId: "",
       typeId: "",
@@ -175,6 +181,11 @@ export default function AddProduct() {
   const watchedName = form.watch("name");
   const watchedTypeId = form.watch("typeId");
   const watchedImages = form.watch("images");
+  const watchedMoqEnabled = form.watch("moqEnabled");
+  const watchedMoqQuantity = form.watch("moqQuantity");
+  const watchedMoqDiscount = form.watch("moqDiscountPercent");
+  const watchedRegularPrice = form.watch("regularPrice");
+  const watchedSalePrice = form.watch("salePrice");
 
   // Auto-generate slug from name
   useEffect(() => {
@@ -268,6 +279,9 @@ export default function AddProduct() {
       formData.append("regularPrice", parseFloat(data.regularPrice));
       if (data.salePrice) formData.append("salePrice", parseFloat(data.salePrice));
       formData.append("stock", data.stock ? parseInt(data.stock) : 0);
+      formData.append("moqEnabled", data.moqEnabled ? "true" : "false");
+      formData.append("moqQuantity", Math.max(2, parseInt(data.moqQuantity, 10) || 6));
+      formData.append("moqDiscountPercent", Math.min(90, Math.max(0, parseFloat(data.moqDiscountPercent ?? 10) || 0)));
       formData.append("brandId", Number(data.brandId));
       formData.append("modelId", Number(data.modelId));
       formData.append("typeId", Number(data.typeId));
@@ -484,6 +498,102 @@ export default function AddProduct() {
                       </FormItem>
                     )}
                   />
+                </div>
+
+                {/* Wholesale MOQ & Bulk Discount Settings */}
+                <div className="rounded-lg border border-amber-200 bg-amber-50/50 dark:bg-amber-950/20 dark:border-amber-800/40 p-4 space-y-4">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div>
+                      <h4 className="text-sm font-semibold text-foreground">
+                        Wholesale MOQ &amp; Bulk Discount (Per Color / SKU)
+                      </h4>
+                      <p className="text-xs text-muted-foreground">
+                        Qty 1 is sold at regular price. Quantities between 2 and (MOQ - 1) are blocked. Ordering MOQ+ of this exact color unlocks the wholesale discount.
+                      </p>
+                    </div>
+                    <FormField
+                      control={form.control}
+                      name="moqEnabled"
+                      render={({ field }) => (
+                        <FormItem className="flex items-center gap-2 space-y-0 shrink-0">
+                          <FormControl>
+                            <input
+                              type="checkbox"
+                              checked={Boolean(field.value)}
+                              onChange={(e) => field.onChange(e.target.checked)}
+                              className="h-4 w-4 rounded border-gray-300 accent-amber-500 cursor-pointer"
+                            />
+                          </FormControl>
+                          <FormLabel className="text-sm font-medium cursor-pointer">
+                            Enable MOQ
+                          </FormLabel>
+                        </FormItem>
+                      )}
+                    />
+                  </div>
+
+                  {watchedMoqEnabled && (
+                    <div className="space-y-3 pt-2 border-t border-amber-200/70 dark:border-amber-800/40">
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <FormField
+                          control={form.control}
+                          name="moqQuantity"
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>Minimum Wholesale Qty (MOQ)</FormLabel>
+                              <FormControl>
+                                <Input
+                                  type="number"
+                                  min="2"
+                                  step="1"
+                                  placeholder="6"
+                                  {...field}
+                                  value={field.value ?? 6}
+                                />
+                              </FormControl>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+                        <FormField
+                          control={form.control}
+                          name="moqDiscountPercent"
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>MOQ Discount (%)</FormLabel>
+                              <FormControl>
+                                <Input
+                                  type="number"
+                                  min="0"
+                                  max="90"
+                                  step="0.5"
+                                  placeholder="10"
+                                  {...field}
+                                  value={field.value ?? 10}
+                                />
+                              </FormControl>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+                      </div>
+                      {(() => {
+                        const base = Number(watchedSalePrice) > 0 ? Number(watchedSalePrice) : Number(watchedRegularPrice) || 0;
+                        const moq = Math.max(2, parseInt(watchedMoqQuantity, 10) || 6);
+                        const disc = Math.min(90, Math.max(0, parseFloat(watchedMoqDiscount) || 0));
+                        const discPrice = base > 0 ? (base * (1 - disc / 100)).toFixed(2) : "0.00";
+                        return (
+                          <div className="text-xs bg-background/80 rounded-md p-2.5 border flex flex-wrap gap-x-4 gap-y-1 text-muted-foreground">
+                            <span><strong>Qty 1:</strong> ${base.toFixed(2)} / ea</span>
+                            {moq > 2 && <span className="text-red-600"><strong>Qty 2–{moq - 1}:</strong> Not available</span>}
+                            <span className="text-emerald-700 dark:text-emerald-400">
+                              <strong>Qty {moq}+:</strong> ${discPrice} / ea ({disc}% OFF — same color only)
+                            </span>
+                          </div>
+                        );
+                      })()}
+                    </div>
+                  )}
                 </div>
 
                 <FormField

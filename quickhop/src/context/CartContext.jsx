@@ -1,5 +1,10 @@
 import { createContext, useContext, useEffect, useState } from "react";
 import { BASE_API } from "../utils/api";
+import {
+  getBasePrice,
+  getEffectiveUnitPrice,
+  normalizeAllowedQty,
+} from "../utils/moq";
 
 const CartContext = createContext();
 
@@ -14,22 +19,42 @@ export const CartProvider = ({ children }) => {
     localStorage.setItem("cart", JSON.stringify(cartItems));
   }, [cartItems]);
 
-  // Auto-enrich cart items missing SKU from backend API
+  // Auto-enrich cart items missing SKU or MOQ metadata from backend API
   useEffect(() => {
     cartItems.forEach(async (item) => {
-      if (!item.sku && item.id) {
+      if ((!item.sku || item.moqEnabled === undefined) && item.id) {
         try {
           const res = await fetch(`${BASE_API}/product/${item.id}`);
           if (res.ok) {
             const data = await res.json();
-            if (data?.sku) {
+            if (data?.id) {
               setCartItems((prev) =>
-                prev.map((i) => (i.id === item.id ? { ...i, sku: data.sku } : i))
+                prev.map((i) => {
+                  if (i.id !== item.id) return i;
+                  const enriched = {
+                    ...i,
+                    sku: i.sku || data.sku,
+                    basePrice: getBasePrice({
+                      ...i,
+                      regularPrice: data.regularPrice,
+                      salePrice: data.salePrice,
+                    }),
+                    moqEnabled: Boolean(data.moqEnabled),
+                    moqQuantity: data.moqQuantity || 6,
+                    moqDiscountPercent: Number(data.moqDiscountPercent ?? 10),
+                  };
+                  const validQty = normalizeAllowedQty(i.quantity, enriched, "up");
+                  return {
+                    ...enriched,
+                    quantity: validQty,
+                    price: getEffectiveUnitPrice(enriched, validQty),
+                  };
+                })
               );
             }
           }
         } catch (e) {
-          console.error("Failed to auto-fetch SKU for item", item.id, e);
+          console.error("Failed to auto-fetch product info for cart item", item.id, e);
         }
       }
     });
@@ -37,18 +62,63 @@ export const CartProvider = ({ children }) => {
 
   const addToCart = (product) => {
     setCartItems((prev) => {
+      const basePrice = getBasePrice(product);
+      const itemMeta = {
+        ...product,
+        basePrice,
+        moqEnabled: Boolean(product.moqEnabled),
+        moqQuantity: product.moqQuantity || 6,
+        moqDiscountPercent: Number(product.moqDiscountPercent ?? 10),
+      };
+
       const existing = prev.find((item) => item.id === product.id);
 
       if (existing) {
+        const mergedMeta = {
+          ...existing,
+          ...itemMeta,
+          basePrice: basePrice || getBasePrice(existing),
+        };
+        const nextQty = normalizeAllowedQty(
+          existing.quantity + (product.quantity || 1),
+          mergedMeta,
+          "up"
+        );
         return prev.map((item) =>
           item.id === product.id
-            ? { ...item, quantity: item.quantity + product.quantity }
+            ? {
+                ...mergedMeta,
+                quantity: nextQty,
+                price: getEffectiveUnitPrice(mergedMeta, nextQty),
+              }
             : item
         );
       }
 
-      return [...prev, { ...product, quantity: product.quantity }];
+      const validQty = normalizeAllowedQty(product.quantity || 1, itemMeta, "up");
+      return [
+        ...prev,
+        {
+          ...itemMeta,
+          quantity: validQty,
+          price: getEffectiveUnitPrice(itemMeta, validQty),
+        },
+      ];
     });
+  };
+
+  const updateQuantity = (id, targetQty, direction = "up") => {
+    setCartItems((prev) =>
+      prev.map((item) => {
+        if (item.id !== id) return item;
+        const validQty = normalizeAllowedQty(targetQty, item, direction);
+        return {
+          ...item,
+          quantity: validQty,
+          price: getEffectiveUnitPrice(item, validQty),
+        };
+      })
+    );
   };
 
   const removeFromCart = (id) => {
@@ -59,7 +129,7 @@ export const CartProvider = ({ children }) => {
 
   return (
     <CartContext.Provider
-      value={{ cartItems, addToCart, removeFromCart, clearCart }}
+      value={{ cartItems, addToCart, updateQuantity, removeFromCart, clearCart }}
     >
       {children}
     </CartContext.Provider>

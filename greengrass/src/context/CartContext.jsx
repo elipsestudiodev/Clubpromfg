@@ -1,47 +1,130 @@
 import React, { createContext, useContext, useEffect, useState } from "react";
+import { BASE_URL } from "../utils/api";
+import {
+  getBasePrice,
+  getEffectiveUnitPrice,
+  normalizeAllowedQty,
+} from "../utils/moq";
 
 const CartContext = createContext();
 
 export const CartProvider = ({ children }) => {
-  // const [carts, setCarts] = useState([]); // always an array
-  // 🔥 Load cart from localStorage on first render
+  // Load cart from localStorage on first render
   const [carts, setCarts] = useState(() => {
     const savedCart = localStorage.getItem("cart");
     return savedCart ? JSON.parse(savedCart) : [];
   });
 
-  // 🔥 Save to localStorage whenever cart changes
+  // Save to localStorage whenever cart changes
   useEffect(() => {
     localStorage.setItem("cart", JSON.stringify(carts));
   }, [carts]);
+
+  // Auto-enrich older cart items missing MOQ metadata from backend
+  useEffect(() => {
+    carts.forEach(async (item) => {
+      if (item.moqEnabled === undefined && item.id) {
+        try {
+          const res = await fetch(`${BASE_URL}/product/${item.id}`);
+          if (res.ok) {
+            const data = await res.json();
+            if (data?.id) {
+              setCarts((prev) =>
+                prev.map((i) => {
+                  if (i.id !== item.id) return i;
+                  const enriched = {
+                    ...i,
+                    basePrice: getBasePrice({
+                      ...i,
+                      regularPrice: data.regularPrice,
+                      salePrice: data.salePrice,
+                    }),
+                    moqEnabled: Boolean(data.moqEnabled),
+                    moqQuantity: data.moqQuantity || 6,
+                    moqDiscountPercent: Number(data.moqDiscountPercent ?? 10),
+                  };
+                  const validQty = normalizeAllowedQty(i.qty || 1, enriched, "up");
+                  return {
+                    ...enriched,
+                    qty: validQty,
+                    price: getEffectiveUnitPrice(enriched, validQty),
+                  };
+                })
+              );
+            }
+          }
+        } catch (err) {
+          console.warn("Failed to enrich MOQ data for cart item", item.id, err);
+        }
+      }
+    });
+  }, [carts]);
+
   // Add products to cart
   const addItem = (newItems) => {
-    setCarts(prev => {
+    const list = Array.isArray(newItems) ? newItems : [newItems];
+    setCarts((prev) => {
       const updated = [...prev];
 
-      newItems.forEach(item => {
-        const index = updated.findIndex(i => i.id === item.id);
+      list.forEach((item) => {
+        const basePrice = getBasePrice(item);
+        const itemMeta = {
+          ...item,
+          basePrice,
+          moqEnabled: Boolean(item.moqEnabled),
+          moqQuantity: item.moqQuantity || 6,
+          moqDiscountPercent: Number(item.moqDiscountPercent ?? 10),
+        };
+        const index = updated.findIndex((i) => i.id === item.id);
         if (index > -1) {
-          updated[index].qty += item.qty; // increase quantity if already exists
+          const merged = {
+            ...updated[index],
+            ...itemMeta,
+            basePrice: basePrice || getBasePrice(updated[index]),
+          };
+          const nextQty = normalizeAllowedQty(
+            (updated[index].qty || 1) + (item.qty || 1),
+            merged,
+            "up"
+          );
+          updated[index] = {
+            ...merged,
+            qty: nextQty,
+            price: getEffectiveUnitPrice(merged, nextQty),
+          };
         } else {
-          updated.push({ ...item }); // add new item
+          const validQty = normalizeAllowedQty(item.qty || 1, itemMeta, "up");
+          updated.push({
+            ...itemMeta,
+            qty: validQty,
+            price: getEffectiveUnitPrice(itemMeta, validQty),
+          });
         }
       });
-      console.log(updated);
 
       return updated;
     });
   };
 
-  // Update quantity
-  const updateQty = (id, qty) => {
-    if (qty < 1) return; // prevent 0 or negative
-    setCarts(prev => prev.map(item => item.id === id ? { ...item, qty } : item));
+  // Update quantity (enforcing MOQ per color/SKU and updating 10% wholesale price)
+  const updateQty = (id, qty, direction = "up") => {
+    if (qty < 1) return;
+    setCarts((prev) =>
+      prev.map((item) => {
+        if (item.id !== id) return item;
+        const validQty = normalizeAllowedQty(qty, item, direction);
+        return {
+          ...item,
+          qty: validQty,
+          price: getEffectiveUnitPrice(item, validQty),
+        };
+      })
+    );
   };
 
   // Remove product
   const removeItem = (id) => {
-    setCarts(prev => prev.filter(item => item.id !== id));
+    setCarts((prev) => prev.filter((item) => item.id !== id));
   };
 
   // Clear all cart

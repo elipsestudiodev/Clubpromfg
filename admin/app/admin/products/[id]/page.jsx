@@ -131,13 +131,14 @@ export default function ProductDetails() {
         "lengthIn",
         "widthIn",
         "heightIn",
+        "moqDiscountPercent",
       ].includes(field)
     ) {
       processedValue = value === "" ? null : parseFloat(value);
       if (isNaN(processedValue)) processedValue = null;
     }
     // Integer fields
-    else if (["stock", "brandId", "modelId", "typeId"].includes(field)) {
+    else if (["stock", "brandId", "modelId", "typeId", "moqQuantity"].includes(field)) {
       processedValue = value === "" ? null : parseInt(value, 10);
       if (isNaN(processedValue)) processedValue = null;
 
@@ -145,6 +146,10 @@ export default function ProductDetails() {
         fetchModelsForBrand(processedValue);
         setEditedProduct((prev) => ({ ...prev, modelId: null }));
       }
+    }
+    // Boolean fields
+    else if (field === "moqEnabled") {
+      processedValue = Boolean(value);
     }
     // All other fields → string
     else {
@@ -200,6 +205,9 @@ export default function ProductDetails() {
         "stock",
         "regularPrice",
         "salePrice",
+        "moqEnabled",
+        "moqQuantity",
+        "moqDiscountPercent",
         "color",
         "brandId",
         "modelId",
@@ -466,6 +474,77 @@ export default function ProductDetails() {
               onChange={(e) => handleFieldChange("stock", e.target.value)}
               disabled={isSubmitting}
             />
+          </div>
+
+          {/* Wholesale MOQ & Bulk Discount Settings */}
+          <div className="md:col-span-2 rounded-lg border border-amber-200 bg-amber-50/50 dark:bg-amber-950/20 dark:border-amber-800/40 p-4 space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div>
+                <h4 className="text-sm font-semibold text-foreground">
+                  Wholesale MOQ &amp; Bulk Discount (Per Color / SKU)
+                </h4>
+                <p className="text-xs text-muted-foreground">
+                  Qty 1 at regular price; quantities 2–{(Math.max(2, Number(editedProduct.moqQuantity) || 6)) - 1} disabled; Qty {Math.max(2, Number(editedProduct.moqQuantity) || 6)}+ unlocks the wholesale discount for this color.
+                </p>
+              </div>
+              <label className="flex items-center gap-2 text-sm font-medium cursor-pointer shrink-0">
+                <input
+                  type="checkbox"
+                  checked={Boolean(editedProduct.moqEnabled)}
+                  onChange={(e) => handleFieldChange("moqEnabled", e.target.checked)}
+                  disabled={isSubmitting}
+                  className="h-4 w-4 rounded border-gray-300 accent-amber-500 cursor-pointer"
+                />
+                Enable MOQ
+              </label>
+            </div>
+
+            {Boolean(editedProduct.moqEnabled) && (
+              <div className="space-y-3 pt-2 border-t border-amber-200/70 dark:border-amber-800/40">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div>
+                    <Label htmlFor="moqQuantity">Minimum Wholesale Qty (MOQ)</Label>
+                    <Input
+                      id="moqQuantity"
+                      type="number"
+                      min="2"
+                      step="1"
+                      value={editedProduct.moqQuantity ?? 6}
+                      onChange={(e) => handleFieldChange("moqQuantity", e.target.value)}
+                      disabled={isSubmitting}
+                    />
+                  </div>
+                  <div>
+                    <Label htmlFor="moqDiscountPercent">MOQ Discount (%)</Label>
+                    <Input
+                      id="moqDiscountPercent"
+                      type="number"
+                      min="0"
+                      max="90"
+                      step="0.5"
+                      value={editedProduct.moqDiscountPercent ?? 10}
+                      onChange={(e) => handleFieldChange("moqDiscountPercent", e.target.value)}
+                      disabled={isSubmitting}
+                    />
+                  </div>
+                </div>
+                {(() => {
+                  const base = Number(editedProduct.salePrice) > 0 ? Number(editedProduct.salePrice) : Number(editedProduct.regularPrice) || 0;
+                  const moq = Math.max(2, parseInt(editedProduct.moqQuantity, 10) || 6);
+                  const disc = Math.min(90, Math.max(0, parseFloat(editedProduct.moqDiscountPercent ?? 10) || 0));
+                  const discPrice = base > 0 ? (base * (1 - disc / 100)).toFixed(2) : "0.00";
+                  return (
+                    <div className="text-xs bg-background/80 rounded-md p-2.5 border flex flex-wrap gap-x-4 gap-y-1 text-muted-foreground">
+                      <span><strong>Qty 1:</strong> ${base.toFixed(2)} / ea</span>
+                      {moq > 2 && <span className="text-red-600"><strong>Qty 2–{moq - 1}:</strong> Not available</span>}
+                      <span className="text-emerald-700 dark:text-emerald-400">
+                        <strong>Qty {moq}+:</strong> ${discPrice} / ea ({disc}% OFF — same color only)
+                      </span>
+                    </div>
+                  );
+                })()}
+              </div>
+            )}
           </div>
           <div className="md:col-span-2">
             <Label htmlFor="description">Description</Label>

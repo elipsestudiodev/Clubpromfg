@@ -17,6 +17,7 @@ const prisma = new PrismaClient();
 
 // ClubPro (Larimar Logistics WMS) order webhook
 const { sendClubProOrderWebhook } = require('../utils/clubProWebhook');
+const { validateMoqQuantity, getEffectiveUnitPrice } = require('../utils/moqHelper');
 
 // Splits a Stripe "name" field ("Jon Doe") into { firstName, lastName }
 function splitName(fullName) {
@@ -296,15 +297,35 @@ exports.stripeSession = async (req, res) => {
       return res.status(400).json({ message: "One or more products not found" });
     }
 
-    // ─── Stock Check (DB stock) ───
+    // ─── Wholesale MOQ + Stock Check (DB stock, per product/color) ───
+    const qtyByProduct = {};
     for (const item of items) {
-      const product = products.find((p) => p.id === Number(item.id));
-      if (product.stock < item.qty) {
+      const pId = Number(item.id);
+      qtyByProduct[pId] = (qtyByProduct[pId] || 0) + Number(item.qty || 1);
+    }
+
+    for (const [pIdStr, totalQty] of Object.entries(qtyByProduct)) {
+      const product = products.find((p) => p.id === Number(pIdStr));
+      const moqCheck = validateMoqQuantity(product, totalQty);
+      if (!moqCheck.valid) {
+        return res.status(400).json({ message: moqCheck.message });
+      }
+      if (product.stock < totalQty) {
         return res.status(400).json({
           message: `Insufficient stock for "${product.name}"`,
         });
       }
     }
+
+    // Compute server-verified MOQ discounted unit prices
+    const pricedItems = items.map((item) => {
+      const product = products.find((p) => p.id === Number(item.id));
+      const totalQty = qtyByProduct[Number(item.id)] || Number(item.qty || 1);
+      return {
+        ...item,
+        price: product ? getEffectiveUnitPrice(product, totalQty) : Number(item.price),
+      };
+    });
 
     // ─── Unified Rate Calculation (UPS Live Rates for US, Larimar for Int'l) ───
     let shippingCost = 0;
@@ -340,7 +361,7 @@ exports.stripeSession = async (req, res) => {
     }
 
     // Stripe line items
-    const line_items = items.map((item) => ({
+    const line_items = pricedItems.map((item) => ({
       price_data: {
         currency: "usd",
         product_data: { name: item.name },

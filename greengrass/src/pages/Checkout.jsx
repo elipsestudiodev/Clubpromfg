@@ -1,6 +1,14 @@
 import React, { useState, useEffect, useCallback, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { useCart } from "../context/CartContext";
+import {
+  getMoqConfig,
+  getBasePrice,
+  getEffectiveUnitPrice,
+  getNextAllowedQty,
+  getPrevAllowedQty,
+  isMoqDiscountActive,
+} from "../utils/moq";
 import cardImg from "/assets/cpm_club_car.webp";
 import {
   ArrowRight, Trash2, ShoppingCart, Check, CreditCard, Lock, Loader2,
@@ -536,58 +544,115 @@ export default function Checkout() {
                 {items.length > 0 ? (
                   items.map((item) => {
                     const maxStock = item.stock || 0;
+                    const { enabled: moqEnabled, moqQty, discountPercent } = getMoqConfig(item);
+                    const basePrice = getBasePrice(item);
+                    const moqDiscounted = isMoqDiscountActive(item, item.qty);
+                    const nextQty = getNextAllowedQty(item.qty, item);
+                    const prevQty = getPrevAllowedQty(item.qty, item);
+                    const canIncrease = maxStock <= 0 || nextQty <= maxStock;
+
                     return (
                       <div
                         key={item.id}
-                        className="flex flex-col md:flex-row md:items-center justify-between bg-gray-50 border border-gray-200 p-3.5 rounded-xl hover:bg-gray-100 transition-colors gap-3 shadow-sm"
+                        className="flex flex-col bg-gray-50 border border-gray-200 p-3.5 rounded-xl hover:bg-gray-100 transition-colors gap-2.5 shadow-sm"
                       >
-                        <div className="flex items-center gap-3 flex-1">
-                          <div>
-                            <p className="text-xs font-bold text-gray-800 uppercase leading-tight">
-                              {item.name}
-                            </p>
-                            <p className="text-xs text-gray-600 mt-0.5">
-                              ${item.price.toFixed(2)}
-                            </p>
-                            {maxStock > 0 && (
-                              <p className="text-[11px] text-gray-400 mt-0.5">
-                                Stock: {maxStock}
+                        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+                          <div className="flex items-center gap-3 flex-1">
+                            <div>
+                              <p className="text-xs font-bold text-gray-800 uppercase leading-tight">
+                                {item.name}
                               </p>
-                            )}
+                              <div className="flex items-center gap-2 mt-0.5 flex-wrap">
+                                <span className="text-xs font-semibold text-gray-700">
+                                  ${Number(item.price).toFixed(2)} / ea
+                                </span>
+                                {moqDiscounted && (
+                                  <>
+                                    <span className="text-[11px] text-gray-400 line-through">
+                                      ${basePrice.toFixed(2)}
+                                    </span>
+                                    <span className="text-[10px] font-bold bg-emerald-100 text-emerald-800 px-1.5 py-0.5 rounded">
+                                      {discountPercent}% OFF
+                                    </span>
+                                  </>
+                                )}
+                              </div>
+                              {maxStock > 0 && (
+                                <p className="text-[11px] text-gray-400 mt-0.5">
+                                  Stock: {maxStock}
+                                </p>
+                              )}
+                            </div>
+                          </div>
+
+                          <div className="flex items-center justify-between md:justify-end gap-3">
+                            <div className="flex items-center bg-white border border-gray-300 rounded-lg px-2 py-1 shadow-sm">
+                              <button
+                                type="button"
+                                onClick={() => updateQty(item.id, prevQty, "down")}
+                                className="px-2 text-gray-600 hover:text-gray-900 font-bold text-sm"
+                              >
+                                -
+                              </button>
+                              <span className="text-xs font-bold min-w-[1.5rem] text-center">
+                                {item.qty}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => updateQty(item.id, nextQty, "up")}
+                                className="px-2 text-gray-600 hover:text-gray-900 font-bold text-sm disabled:opacity-40"
+                                disabled={!canIncrease}
+                              >
+                                +
+                              </button>
+                            </div>
+
+                            <p className="text-xs font-bold min-w-[3.5rem] text-right text-[#f9c821]">
+                              ${(Number(item.price) * item.qty).toFixed(2)}
+                            </p>
+
+                            <button
+                              type="button"
+                              onClick={() => removeItem(item.id)}
+                              className="text-red-500 hover:text-red-700 transition-colors p-1"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
                           </div>
                         </div>
 
-                        <div className="flex items-center justify-between md:justify-end gap-3">
-                          <div className="flex items-center bg-white border border-gray-300 rounded-lg px-2 py-1 shadow-sm">
-                            <button
-                              onClick={() => updateQty(item.id, Math.max(item.qty - 1, 1))}
-                              className="px-2 text-gray-600 hover:text-gray-900 font-bold text-sm"
-                            >
-                              -
-                            </button>
-                            <span className="text-xs font-bold min-w-[1.5rem] text-center">
-                              {item.qty}
+                        {moqEnabled && (
+                          <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-gray-200/80 text-[11px]">
+                            <div className="flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => updateQty(item.id, 1, "down")}
+                                className={`px-2 py-0.5 rounded font-semibold border transition ${
+                                  item.qty === 1
+                                    ? "bg-[#f9c821] text-black border-[#f9c821]"
+                                    : "bg-white text-gray-600 border-gray-300 hover:border-amber-400"
+                                }`}
+                              >
+                                1 pc (${basePrice.toFixed(2)})
+                              </button>
+                              <button
+                                type="button"
+                                disabled={maxStock > 0 && moqQty > maxStock}
+                                onClick={() => updateQty(item.id, Math.max(moqQty, item.qty), "up")}
+                                className={`px-2 py-0.5 rounded font-semibold border transition disabled:opacity-40 ${
+                                  item.qty >= moqQty
+                                    ? "bg-emerald-600 text-white border-emerald-600"
+                                    : "bg-white text-emerald-700 border-emerald-300 hover:bg-emerald-50"
+                                }`}
+                              >
+                                {moqQty}+ pcs ({discountPercent}% off — ${getEffectiveUnitPrice(item, moqQty).toFixed(2)}/ea)
+                              </button>
+                            </div>
+                            <span className="text-gray-500">
+                              Per color only{moqQty > 2 ? ` (qty 2–${moqQty - 1} N/A)` : ""}
                             </span>
-                            <button
-                              onClick={() => updateQty(item.id, Math.min(item.qty + 1, maxStock || 99))}
-                              className="px-2 text-gray-600 hover:text-gray-900 font-bold text-sm"
-                              disabled={maxStock > 0 && item.qty >= maxStock}
-                            >
-                              +
-                            </button>
                           </div>
-
-                          <p className="text-xs font-bold min-w-[3.5rem] text-right text-[#f9c821]">
-                            ${(item.price * item.qty).toFixed(2)}
-                          </p>
-
-                          <button
-                            onClick={() => removeItem(item.id)}
-                            className="text-red-500 hover:text-red-700 transition-colors p-1"
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </button>
-                        </div>
+                        )}
                       </div>
                     );
                   })

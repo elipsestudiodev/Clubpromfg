@@ -4,6 +4,7 @@ const querystring = require("querystring");
 const { sendClubProOrderWebhook } = require("../utils/clubProWebhook");
 const { sendOrderConfirmationEmail } = require("../utils/sendEmail");
 const fishbowl = require("../services/fishbowlService");
+const { validateMoqQuantity, getEffectiveUnitPrice } = require("../utils/moqHelper");
 
 const prisma = new PrismaClient();
 
@@ -97,6 +98,12 @@ exports.dimeCharge = async (req, res) => {
         return res.status(400).json({ success: false, message: `Product #${pId} not found` });
       }
 
+      // ── Wholesale MOQ Validation (strictly per product/color — cannot be combined) ──
+      const moqCheck = validateMoqQuantity(product, totalQty);
+      if (!moqCheck.valid) {
+        return res.status(400).json({ success: false, message: moqCheck.message });
+      }
+
       // ── Live Fishbowl Inventory Check (Fishbowl as Single Source of Truth) ──
       const partNumber = product.fishbowlPartNumber || product.sku;
       if (fishbowl.isConfigured() && partNumber) {
@@ -132,7 +139,26 @@ exports.dimeCharge = async (req, res) => {
       }
     }
 
+    // Apply server-verified MOQ wholesale discount pricing per product/color
+    const pricedItems = parsedItems.map((item) => {
+      const pId = Number(item.id);
+      const product = products.find((p) => p.id === pId);
+      const totalQtyForProduct = requestedQtyByProduct[pId] || item.qty;
+      const effectivePrice = product
+        ? getEffectiveUnitPrice(product, totalQtyForProduct)
+        : Number(item.price);
+      return {
+        ...item,
+        price: effectivePrice,
+      };
+    });
+
     const shippingCost = parseFloat(shippingAddress?.shippingCost || 0);
+    const verifiedSubtotal = pricedItems.reduce(
+      (acc, item) => acc + Number(item.price) * item.qty,
+      0
+    );
+    const verifiedTotalAmount = Math.round((verifiedSubtotal + shippingCost) * 100) / 100;
 
     let transactionId;
     if (isBypass) {
@@ -140,7 +166,7 @@ exports.dimeCharge = async (req, res) => {
       console.log("\n========================================================");
       console.log("[PAYMENT BYPASS ACTIVE] BYPASS_PAYMENT is enabled in .env!");
       console.log(`Skipping NMI credit card charge. Simulated Mock Txn ID: ${transactionId}`);
-      console.log(`Order Amount: $${parseFloat(amount).toFixed(2)} (Subtotal: $${(parseFloat(amount) - shippingCost).toFixed(2)} + Shipping: $${shippingCost.toFixed(2)})`);
+      console.log(`Order Amount: $${verifiedTotalAmount.toFixed(2)} (Subtotal: $${verifiedSubtotal.toFixed(2)} + Shipping: $${shippingCost.toFixed(2)})`);
       console.log("Proceeding with DB Order creation, Stock decrement & Fishbowl Sync...");
       console.log("========================================================\n");
     } else {
@@ -153,7 +179,7 @@ exports.dimeCharge = async (req, res) => {
       security_key:  process.env.DIME_SECURITY_KEY,
       type:          "sale",
       payment_token, // tokenized card data from Collect.js
-      amount:        parseFloat(amount).toFixed(2),
+      amount:        verifiedTotalAmount.toFixed(2),
       shipping:      shippingCost.toFixed(2),
       // billing
       first_name:    billingAddress.firstName || customer.fullName?.split(" ")[0] || "",
@@ -215,10 +241,7 @@ exports.dimeCharge = async (req, res) => {
       shipAddr.shippingServiceName ||
       'FedEx Ground®'
     );
-    const subtotal = parsedItems.reduce(
-      (acc, item) => acc + Number(item.price) * item.qty,
-      0
-    );
+    const subtotal = verifiedSubtotal;
 
     let order;
     try {
@@ -228,7 +251,7 @@ exports.dimeCharge = async (req, res) => {
           data: {
             customerId,
             status:         "PAID",
-            totalAmount:    parseFloat(amount),
+            totalAmount:    verifiedTotalAmount,
             shipmentCost:   shippingCost,
             shipmentStatus: "UNKNOWN",
             carrier:        chosenCarrier,
@@ -245,7 +268,7 @@ exports.dimeCharge = async (req, res) => {
             shipEmail:      customer.email,
             shipPhone:      shipAddr.phone    || customer.phone             || null,
             items: {
-              create: parsedItems.map((item) => ({
+              create: pricedItems.map((item) => ({
                 productId:    Number(item.id),
                 quantity:     item.qty,
                 priceAtOrder: Number(item.price),
@@ -260,7 +283,7 @@ exports.dimeCharge = async (req, res) => {
         // 2. Send ClubPro WMS Webhook
         try {
           const orderProducts = await tx.product.findMany({
-            where: { id: { in: parsedItems.map((i) => Number(i.id)) } },
+            where: { id: { in: pricedItems.map((i) => Number(i.id)) } },
           });
           await sendClubProOrderWebhook({
             order: {
@@ -270,7 +293,7 @@ exports.dimeCharge = async (req, res) => {
               subtotal:     subtotal.toFixed(2),
               total_tax:    "0.00",
               total_shipping: shippingCost.toFixed(2),
-              total_price:  parseFloat(amount).toFixed(2),
+              total_price:  verifiedTotalAmount.toFixed(2),
             },
             shipping_address: {
               first_name: shipFirstName,
@@ -296,7 +319,7 @@ exports.dimeCharge = async (req, res) => {
               zip:        billingAddress.zip       || customer.billingZip       || null,
               country:    billingAddress.country   || customer.billingCountry   || null,
             },
-            line_items: parsedItems.map((item) => {
+            line_items: pricedItems.map((item) => {
               const product = orderProducts.find((p) => p.id === Number(item.id));
               return {
                 sku:      product?.sku || "",
@@ -335,11 +358,11 @@ exports.dimeCharge = async (req, res) => {
         ...order,
         carrier: chosenCarrier,
         serviceLevel: chosenService,
-        totalAmount: parseFloat(amount),
+        totalAmount: verifiedTotalAmount,
         shipmentCost: shippingCost,
       },
       customer,
-      items: parsedItems,
+      items: pricedItems,
       shippingAddress: {
         ...shipAddr,
         carrier: chosenCarrier,
@@ -358,10 +381,10 @@ exports.dimeCharge = async (req, res) => {
         carrier: chosenCarrier,
         serviceLevel: chosenService,
         transactionId,
-        totalAmount: parseFloat(amount),
+        totalAmount: verifiedTotalAmount,
       },
       customer,
-      items: parsedItems,
+      items: pricedItems,
       shippingAddress: {
         ...shipAddr,
         carrier: chosenCarrier,

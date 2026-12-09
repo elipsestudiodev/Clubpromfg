@@ -6,10 +6,17 @@ import {
   ShieldCheck, CheckCircle2, AlertCircle, ChevronRight, ChevronDown, Truck, Zap
 } from 'lucide-react';
 import { BASE_API } from '../utils/api';
+import {
+  getMoqConfig,
+  getBasePrice,
+  getNextAllowedQty,
+  getPrevAllowedQty,
+  isMoqDiscountActive,
+} from '../utils/moq';
 
 const CheckoutPage = () => {
   const navigate = useNavigate();
-  const { cartItems, removeFromCart, clearCart } = useCart();
+  const { cartItems, updateQuantity, removeFromCart, clearCart } = useCart();
 
   /* ── Gateway state ──────────────────────────────────────── */
   const [gateway, setGateway]           = useState('dime');
@@ -517,6 +524,9 @@ const CheckoutPage = () => {
                   {cartItems.map((item) => {
                     const price     = getPriceAsNumber(item.price);
                     const itemTotal = price * item.quantity;
+                    const { enabled: moqEnabled, moqQty, discountPercent } = getMoqConfig(item);
+                    const moqDiscounted = isMoqDiscountActive(item, item.quantity);
+                    const basePrice = getBasePrice(item);
                     return (
                       <div key={item.id} className="flex gap-4 p-5 hover:bg-gray-50/60 transition-colors">
                         {/* Image */}
@@ -531,12 +541,39 @@ const CheckoutPage = () => {
                         <div className="flex-1 min-w-0">
                           <h3 className="font-semibold text-gray-900 text-sm leading-snug line-clamp-2">{item.name}</h3>
                           <p className="text-xs text-gray-400 mt-0.5">SKU: {item.sku || 'N/A'}</p>
-                          <div className="flex items-center gap-3 mt-2">
-                            <span className="text-xs bg-gray-100 text-gray-600 px-2 py-0.5 rounded-full">
-                              Qty: {item.quantity}
-                            </span>
-                            <span className="text-xs text-gray-500">${price.toFixed(2)} each</span>
+                          <div className="flex flex-wrap items-center gap-2.5 mt-2">
+                            <div className="inline-flex items-center border border-gray-200 rounded-lg bg-white">
+                              <button
+                                type="button"
+                                onClick={() => updateQuantity(item.id, getPrevAllowedQty(item.quantity, item), 'down')}
+                                className="px-2 py-0.5 text-xs font-bold text-gray-600 hover:bg-gray-100"
+                              >
+                                −
+                              </button>
+                              <span className="px-2 text-xs font-semibold text-gray-800">{item.quantity}</span>
+                              <button
+                                type="button"
+                                onClick={() => updateQuantity(item.id, getNextAllowedQty(item.quantity, item), 'up')}
+                                className="px-2 py-0.5 text-xs font-bold text-gray-600 hover:bg-gray-100"
+                              >
+                                +
+                              </button>
+                            </div>
+                            <span className="text-xs text-gray-600 font-medium">${price.toFixed(2)} each</span>
+                            {moqDiscounted && (
+                              <>
+                                <span className="text-xs text-gray-400 line-through">${basePrice.toFixed(2)}</span>
+                                <span className="text-[10px] font-bold bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full">
+                                  {discountPercent}% WHOLESALE OFF
+                                </span>
+                              </>
+                            )}
                           </div>
+                          {moqEnabled && (
+                            <p className="text-[11px] text-amber-700 mt-1">
+                              MOQ: 1 pc or {moqQty}+ pcs ({discountPercent}% off, per color only)
+                            </p>
+                          )}
                         </div>
                         {/* Price + Remove */}
                         <div className="flex flex-col items-end justify-between min-w-[90px]">
