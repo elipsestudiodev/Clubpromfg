@@ -44,10 +44,14 @@ export default function Header() {
           className="h-16 w-auto object-contain drop-shadow-sm hover:scale-105 transition-transform duration-300"
         />
       </Link> */}
-      <div className="flex items-center gap-3">
+      <div className="flex items-center shrink-0">
         <Link to={"/"} className="flex flex-col justify-center items-center">
-          <img src={Logo} className="w-42 h-12" alt="" />
-          <span className="text-xs mt-1 text-gray-700 text-center">
+          <img
+            src={Logo}
+            className="h-14 md:h-[62px] w-auto object-contain"
+            alt="Club Pro Manufacturing USA"
+          />
+          <span className="text-xs md:text-[13px] font-medium mt-1 leading-none text-gray-700 text-center">
             Green Grass and Quick Shop
           </span>
         </Link>

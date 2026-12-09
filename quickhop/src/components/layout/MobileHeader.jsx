@@ -23,9 +23,15 @@ export default function MobileHeader() {
       <header className="md:hidden fixed top-0 left-0 right-0 z-50 bg-white border-b shadow-sm">
         <div className="flex items-center justify-between px-4 py-3">
           {/* Logo */}
-          <Link to="/" className="flex items-center gap-2.5">
-           
-             <img src={logo} className="w-35 h-10" alt="" />
+          <Link to="/" className="flex flex-col items-center">
+            <img
+              src={logo}
+              className="h-11 sm:h-12 w-auto object-contain"
+              alt="Club Pro Manufacturing USA"
+            />
+            <span className="text-[11px] font-medium mt-0.5 leading-none text-gray-700 text-center">
+              Green Grass and Quick Shop
+            </span>
           </Link>
 
           {/* Right Icons */}

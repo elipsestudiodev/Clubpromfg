@@ -12,24 +12,28 @@ export default function Header() {
       <header className=" hidden md:block bg-white shadow-sm sticky top-0 z-50">
         <TopBar />
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center justify-between h-16 md:h-20">
+          <div className="flex items-start justify-between py-3.5 md:py-4 gap-6">
             {/* Logo */}
-            <div className="flex items-center gap-3">
-              <Link to={"/"} className="flex flex-col justify-center items-center">
-                <img src={logo} className="w-42 h-12" alt="" />
-                <span className="text-xs mt-1 text-gray-700 text-center">
+            <div className="flex items-center shrink-0">
+              <Link to={"/"} className="flex flex-col items-center">
+                <img
+                  src={logo}
+                  className="h-14 md:h-[62px] w-auto object-contain"
+                  alt="Club Pro Manufacturing USA"
+                />
+                <span className="text-xs md:text-[13px] font-medium mt-1 leading-none text-gray-700 text-center">
                   Green Grass and Quick Shop
                 </span>
               </Link>
             </div>
 
             {/* Search - visible on medium+ */}
-            <div className="hidden md:block flex-1 max-w-2xl mx-8">
+            <div className="hidden md:block flex-1 max-w-2xl mx-4">
               <SearchBar />
             </div>
 
             {/* Right side */}
-            <div className="hidden lg:flex items-center gap-6">
+            <div className="hidden lg:flex items-center gap-6 self-center">
               <div className="flex items-center gap-2">
                 <Phone size={20} className="text-[#f9c821]" />
                 <div className="text-sm">
