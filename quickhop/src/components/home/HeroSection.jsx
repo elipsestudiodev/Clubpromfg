@@ -23,9 +23,18 @@ export default function HeroSection() {
   useEffect(() => {
     const fetchHeroSections = async () => {
       try {
+        // 1. Prefer QuickShop-specific banners created in Admin Dashboard
         const res = await api.get("/all-hero-sections?website=quickhop");
-        const activeSlides = res.data.filter(s => s.isActive);
-        setHeroSlides(activeSlides.length > 0 ? activeSlides : DEFAULT_SLIDES);
+        const quickhopSlides = Array.isArray(res?.data) ? res.data.filter(s => s.isActive) : [];
+
+        if (quickhopSlides.length > 0) {
+          setHeroSlides(quickhopSlides);
+        } else {
+          // 2. If no QuickShop-specific banner exists yet, fall back to active backend banners so images always load from backend
+          const fallbackRes = await api.get("/all-hero-sections");
+          const allActive = Array.isArray(fallbackRes?.data) ? fallbackRes.data.filter(s => s.isActive) : [];
+          setHeroSlides(allActive.length > 0 ? allActive : DEFAULT_SLIDES);
+        }
       } catch (error) {
         console.error("Failed to fetch hero sections:", error);
         setHeroSlides(DEFAULT_SLIDES);

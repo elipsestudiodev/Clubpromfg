@@ -12,16 +12,16 @@ export default function Header() {
       <header className=" hidden md:block bg-white shadow-sm sticky top-0 z-50">
         <TopBar />
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex items-start justify-between py-3.5 md:py-4 gap-6">
+          <div className="flex items-start justify-between py-3 md:py-3.5 gap-6">
             {/* Logo */}
             <div className="flex items-start shrink-0">
               <Link to={"/"} className="flex flex-col items-center">
                 <img
                   src={logo}
-                  className="h-14 md:h-[60px] w-auto object-contain -mt-0.5"
+                  className="h-12 md:h-[52px] w-auto object-contain"
                   alt="Club Pro Manufacturing USA"
                 />
-                <span className="text-xs md:text-[13px] font-medium mt-1 leading-none text-gray-700 text-center">
+                <span className="text-[11px] md:text-xs font-medium mt-1 leading-none text-gray-700 text-center">
                   Green Grass and Quick Shop
                 </span>
               </Link>

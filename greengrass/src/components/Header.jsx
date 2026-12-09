@@ -48,10 +48,10 @@ export default function Header() {
         <Link to={"/"} className="flex flex-col justify-center items-center">
           <img
             src={Logo}
-            className="h-14 md:h-[62px] w-auto object-contain"
+            className="h-12 md:h-[52px] w-auto object-contain"
             alt="Club Pro Manufacturing USA"
           />
-          <span className="text-xs md:text-[13px] font-medium mt-1 leading-none text-gray-700 text-center">
+          <span className="text-[11px] md:text-xs font-medium mt-1 leading-none text-gray-700 text-center">
             Green Grass and Quick Shop
           </span>
         </Link>
