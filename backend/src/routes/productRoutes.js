@@ -11,6 +11,7 @@ const {
   importProductsFromCSV,
   syncInventoryFromFishbowl,
   getFishbowlPartDetails,
+  searchProductsPublic,
   // toggleProductField,
 } = require('../controllers/productController');
 
@@ -67,6 +68,9 @@ router.get(
 
 // Get paginated products (public - basic listing)
 router.get('/products', getAllProductsPagination); // Reusing the same logic, no auth needed for public
+
+// Public POST product search & related products (filter by brand, model, productName, type, color, sku)
+router.post('/products/search', searchProductsPublic);
 
 // Get single product by ID
 router.get('/product/:id', getProductById);

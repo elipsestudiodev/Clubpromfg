@@ -803,6 +803,321 @@ const getFishbowlPartDetails = async (req, res) => {
   }
 };
 
+// ==================== PUBLIC POST PRODUCT SEARCH & RELATED ====================
+// POST /api/products/search
+// Public endpoint accepting { brand / brandName, model / modelName, product / productName / search, productType / type, color, page, limit }
+const searchProductsPublic = async (req, res) => {
+  try {
+    const body = req.body || {};
+
+    const rawBrand = body.brand ?? body.brandName ?? "";
+    const rawModel = body.model ?? body.modelName ?? "";
+    const rawProduct = body.product ?? body.productName ?? body.name ?? body.search ?? body.query ?? "";
+    const rawSku = body.sku ?? "";
+    const rawType = body.productType ?? body.type ?? body.typeName ?? "";
+    const rawColor = body.color ?? "";
+
+    const brandIdParam = body.brandId ? parseInt(body.brandId, 10) : null;
+    const modelIdParam = body.modelId ? parseInt(body.modelId, 10) : null;
+    const typeIdParam = body.typeId ? parseInt(body.typeId, 10) : null;
+
+    const page = Math.max(1, parseInt(body.page, 10) || 1);
+    const limit = Math.min(100, Math.max(1, parseInt(body.limit, 10) || 20));
+    const includeRelated = body.includeRelated !== false;
+
+    const brandStr = String(rawBrand || "").trim();
+    const modelStr = String(rawModel || "").trim();
+    const productStr = String(rawProduct || "").trim();
+    const skuStr = String(rawSku || "").trim();
+    const typeStr = String(rawType || "").trim();
+    const colorStr = String(rawColor || "").trim();
+
+    const baseHost = `${req.protocol}://${req.get("host")}`;
+    const toImageUrl = (img) => {
+      if (!img) return null;
+      if (/^https?:\/\//i.test(img)) return img;
+      const clean = String(img).replace(/^\/+/, "");
+      return `${baseHost}/uploads/products/${clean}`;
+    };
+
+    const formatProduct = (p) => {
+      const imgs = [p.imageOne, p.imageTwo, p.imageThree, p.imageFour]
+        .filter(Boolean)
+        .map(toImageUrl);
+      return {
+        id: p.id,
+        name: p.name,
+        slug: p.slug,
+        sku: p.sku,
+        color: p.color,
+        regularPrice: p.regularPrice !== null ? Number(p.regularPrice) : null,
+        salePrice: p.salePrice !== null ? Number(p.salePrice) : null,
+        stock: p.stock,
+        moqEnabled: p.moqEnabled,
+        moqQuantity: p.moqQuantity,
+        moqDiscountPercent: p.moqDiscountPercent !== null ? Number(p.moqDiscountPercent) : 0,
+        moqPricingMode: p.moqPricingMode,
+        logoEligible: p.logoEligible,
+        maxLogos: p.maxLogos,
+        description: p.description,
+        imageUrl: imgs[0] || null,
+        images: imgs,
+        brand: p.brand ? { id: p.brand.id, name: p.brand.name, slug: p.brand.slug } : null,
+        model: p.model ? { id: p.model.id, name: p.model.name, slug: p.model.slug } : null,
+        productType: p.productType ? { id: p.productType.id, name: p.productType.name } : null,
+      };
+    };
+
+    const matchNameLoose = (candidate, target) => {
+      const cLower = String(candidate || "").trim().toLowerCase();
+      const tLower = String(target || "").trim().toLowerCase();
+      if (!tLower) return true;
+      if (cLower === tLower || cLower.includes(tLower)) return true;
+      const cKey = looseKey(candidate);
+      const tKey = looseKey(target);
+      return Boolean(tKey) && (cKey === tKey || cKey.includes(tKey));
+    };
+
+    // 1. Resolve Brand IDs
+    let matchedBrandIds = null;
+    if (Number.isInteger(brandIdParam) && brandIdParam > 0) {
+      matchedBrandIds = [brandIdParam];
+    } else if (brandStr) {
+      const allBrands = await prisma.brand.findMany({ select: { id: true, name: true, slug: true } });
+      matchedBrandIds = allBrands
+        .filter((b) => matchNameLoose(b.name, brandStr) || matchNameLoose(b.slug, brandStr))
+        .map((b) => b.id);
+    }
+
+    // 2. Resolve Model IDs
+    let matchedModelIds = null;
+    if (Number.isInteger(modelIdParam) && modelIdParam > 0) {
+      matchedModelIds = [modelIdParam];
+    } else if (modelStr) {
+      const modelWhere = matchedBrandIds && matchedBrandIds.length > 0 ? { brandId: { in: matchedBrandIds } } : {};
+      const allModels = await prisma.model.findMany({
+        where: modelWhere,
+        select: { id: true, name: true, slug: true, brandId: true },
+      });
+      matchedModelIds = allModels
+        .filter((m) => matchNameLoose(m.name, modelStr) || matchNameLoose(m.slug, modelStr))
+        .map((m) => m.id);
+    }
+
+    // 3. Resolve ProductType IDs
+    let matchedTypeIds = null;
+    if (Number.isInteger(typeIdParam) && typeIdParam > 0) {
+      matchedTypeIds = [typeIdParam];
+    } else if (typeStr) {
+      const allTypes = await prisma.productType.findMany({ select: { id: true, name: true } });
+      matchedTypeIds = allTypes
+        .filter((t) => matchNameLoose(t.name, typeStr))
+        .map((t) => t.id);
+    }
+
+    // Build base Prisma WHERE clause
+    const whereClauses = [];
+    if (matchedBrandIds !== null) {
+      if (matchedBrandIds.length === 0) {
+        return res.status(200).json({
+          success: true,
+          count: 0,
+          total: 0,
+          page,
+          limit,
+          filtersApplied: {
+            brand: brandStr || brandIdParam || null,
+            model: modelStr || modelIdParam || null,
+            productName: productStr || null,
+            productType: typeStr || typeIdParam || null,
+            color: colorStr || null,
+            sku: skuStr || null,
+          },
+          products: [],
+          relatedProducts: [],
+        });
+      }
+      whereClauses.push({ brandId: { in: matchedBrandIds } });
+    }
+
+    if (matchedModelIds !== null) {
+      if (matchedModelIds.length === 0) {
+        // Model didn't match, but if brand matched, return brand products as related
+        let fallbackRelated = [];
+        if (includeRelated && matchedBrandIds && matchedBrandIds.length > 0) {
+          const brandProds = await prisma.product.findMany({
+            where: { brandId: { in: matchedBrandIds } },
+            include: { brand: true, model: true, productType: true },
+            orderBy: { createdAt: "desc" },
+            take: 12,
+          });
+          fallbackRelated = brandProds.map(formatProduct);
+        }
+        return res.status(200).json({
+          success: true,
+          count: 0,
+          total: 0,
+          page,
+          limit,
+          filtersApplied: {
+            brand: brandStr || brandIdParam || null,
+            model: modelStr || modelIdParam || null,
+            productName: productStr || null,
+            productType: typeStr || typeIdParam || null,
+            color: colorStr || null,
+            sku: skuStr || null,
+          },
+          products: [],
+          relatedProducts: fallbackRelated,
+        });
+      }
+      whereClauses.push({ modelId: { in: matchedModelIds } });
+    }
+
+    if (matchedTypeIds !== null) {
+      if (matchedTypeIds.length === 0) {
+        return res.status(200).json({
+          success: true,
+          count: 0,
+          total: 0,
+          page,
+          limit,
+          filtersApplied: {
+            brand: brandStr || brandIdParam || null,
+            model: modelStr || modelIdParam || null,
+            productName: productStr || null,
+            productType: typeStr || typeIdParam || null,
+            color: colorStr || null,
+            sku: skuStr || null,
+          },
+          products: [],
+          relatedProducts: [],
+        });
+      }
+      whereClauses.push({ typeId: { in: matchedTypeIds } });
+    }
+
+    if (colorStr) {
+      whereClauses.push({ color: { contains: colorStr } });
+    }
+
+    if (skuStr) {
+      whereClauses.push({
+        OR: [
+          { sku: { contains: skuStr } },
+          { fishbowlPartNumber: { contains: skuStr } },
+        ],
+      });
+    }
+
+    if (productStr) {
+      const tokens = productStr.split(/\s+/).filter(Boolean);
+      for (const token of tokens) {
+        whereClauses.push({
+          OR: [
+            { name: { contains: token } },
+            { sku: { contains: token } },
+            { description: { contains: token } },
+            { color: { contains: token } },
+            { slug: { contains: token } },
+            { productType: { name: { contains: token } } },
+          ],
+        });
+      }
+    }
+
+    const where = whereClauses.length > 0 ? { AND: whereClauses } : {};
+
+    const [total, matchedRows] = await Promise.all([
+      prisma.product.count({ where }),
+      prisma.product.findMany({
+        where,
+        include: { brand: true, model: true, productType: true },
+        orderBy: { createdAt: "desc" },
+        skip: (page - 1) * limit,
+        take: limit,
+      }),
+    ]);
+
+    const products = matchedRows.map(formatProduct);
+
+    // 4. Related Products (same model / productType / brand, excluding already returned items)
+    let relatedProducts = [];
+    if (includeRelated) {
+      const excludeIds = matchedRows.map((p) => p.id);
+      const relatedOr = [];
+
+      if (matchedRows.length > 0) {
+        const modelIdsFromMatches = [...new Set(matchedRows.map((p) => p.modelId))];
+        const typeIdsFromMatches = [...new Set(matchedRows.map((p) => p.typeId))];
+        const brandIdsFromMatches = [...new Set(matchedRows.map((p) => p.brandId))];
+
+        // Prioritize same model or same brand + product type
+        if (modelIdsFromMatches.length > 0) {
+          relatedOr.push({ modelId: { in: modelIdsFromMatches } });
+        }
+        if (brandIdsFromMatches.length > 0 && typeIdsFromMatches.length > 0) {
+          relatedOr.push({
+            AND: [
+              { brandId: { in: brandIdsFromMatches } },
+              { typeId: { in: typeIdsFromMatches } },
+            ],
+          });
+        }
+      } else {
+        // No direct match for productName: fall back to matching model or brand
+        if (matchedModelIds && matchedModelIds.length > 0) {
+          relatedOr.push({ modelId: { in: matchedModelIds } });
+        } else if (matchedBrandIds && matchedBrandIds.length > 0) {
+          relatedOr.push({ brandId: { in: matchedBrandIds } });
+        } else if (matchedTypeIds && matchedTypeIds.length > 0) {
+          relatedOr.push({ typeId: { in: matchedTypeIds } });
+        }
+      }
+
+      if (relatedOr.length > 0) {
+        const relatedWhere = {
+          ...(excludeIds.length > 0 ? { id: { notIn: excludeIds } } : {}),
+          OR: relatedOr,
+        };
+        const relatedRows = await prisma.product.findMany({
+          where: relatedWhere,
+          include: { brand: true, model: true, productType: true },
+          orderBy: { createdAt: "desc" },
+          take: 12,
+        });
+        relatedProducts = relatedRows.map(formatProduct);
+      }
+    }
+
+    return res.status(200).json({
+      success: true,
+      count: products.length,
+      total,
+      page,
+      limit,
+      totalPages: Math.ceil(total / limit),
+      filtersApplied: {
+        brand: brandStr || brandIdParam || null,
+        model: modelStr || modelIdParam || null,
+        productName: productStr || null,
+        productType: typeStr || typeIdParam || null,
+        color: colorStr || null,
+        sku: skuStr || null,
+      },
+      products,
+      relatedProducts,
+    });
+  } catch (error) {
+    console.error("searchProductsPublic error:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Failed to search products",
+      error: error.message,
+    });
+  }
+};
+
 module.exports = {
   importProductsFromCSV,
   createProduct,
@@ -815,4 +1130,5 @@ module.exports = {
   toggleProductStock,
   syncInventoryFromFishbowl,
   getFishbowlPartDetails,
+  searchProductsPublic,
 };
