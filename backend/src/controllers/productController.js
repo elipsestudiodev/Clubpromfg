@@ -35,6 +35,13 @@ const createProduct = async (req, res) => {
       moqQuantity,
       moqDiscountPercent,
       moqPricingMode,
+      mtoEnabled,
+      mtoAlways,
+      mtoThreshold,
+      mtoLeadTimeWeeks,
+      mtoMoqQuantity,
+      mtoPrice,
+      colorVariants,
       logoEligible,
       maxLogos,
     } = req.body;
@@ -62,6 +69,36 @@ const createProduct = async (req, res) => {
       : 10;
     const parsedLogoEligible = logoEligible === true || logoEligible === "true" || logoEligible === "1" || logoEligible === 1;
     const parsedMaxLogos = Math.min(10, Math.max(1, parseInt(maxLogos, 10) || 1));
+    const parsedMtoAlways = mtoAlways === true || mtoAlways === "true" || mtoAlways === "1" || mtoAlways === 1;
+    const parsedMtoEnabled = parsedMtoAlways || mtoEnabled === true || mtoEnabled === "true" || mtoEnabled === "1" || mtoEnabled === 1;
+    const parsedMtoThreshold = Math.max(0, parseInt(mtoThreshold, 10) || 0);
+    const parsedMtoLeadTimeWeeks = Math.max(1, parseInt(mtoLeadTimeWeeks, 10) || 4);
+    const parsedMtoMoqQuantity = Math.max(2, parseInt(mtoMoqQuantity, 10) || 6);
+    const parsedMtoPrice = mtoPrice !== undefined && mtoPrice !== "" && mtoPrice !== null && parseFloat(mtoPrice) > 0
+      ? parseFloat(mtoPrice)
+      : null;
+
+    // Parse optional multi-color variants array (e.g. from Admin multi-color creator)
+    let parsedColorVariants = [];
+    if (colorVariants) {
+      try {
+        const rawList = typeof colorVariants === "string" ? JSON.parse(colorVariants) : colorVariants;
+        if (Array.isArray(rawList)) {
+          parsedColorVariants = rawList
+            .filter((v) => v && String(v.color || "").trim())
+            .map((v) => ({
+              color: String(v.color).trim(),
+              sku: v.sku ? String(v.sku).trim() : null,
+              stock: v.stock !== undefined && v.stock !== "" && v.stock !== null ? parseInt(v.stock, 10) : parsedStock,
+              regularPrice: v.regularPrice !== undefined && v.regularPrice !== "" && v.regularPrice !== null ? parseFloat(v.regularPrice) : parsedRegularPrice,
+              salePrice: v.salePrice !== undefined && v.salePrice !== "" && v.salePrice !== null ? parseFloat(v.salePrice) : parsedSalePrice,
+              mtoAlways: v.mtoAlways !== undefined ? Boolean(v.mtoAlways) : parsedMtoAlways,
+            }));
+        }
+      } catch (parseErr) {
+        console.warn("Could not parse colorVariants JSON:", parseErr.message);
+      }
+    }
 
     // Validation
     if (isNaN(parsedRegularPrice) || parsedRegularPrice <= 0) {
@@ -81,60 +118,117 @@ const createProduct = async (req, res) => {
       }
     });
 
-    const product = await prisma.product.create({
-      data: {
-        name: name.trim(),
-        sku: sku?.trim() || null,
-        regularPrice: parsedRegularPrice,
-        salePrice: parsedSalePrice,
-        stock: parsedStock,
-        moqEnabled: parsedMoqEnabled,
-        moqQuantity: parsedMoqQuantity,
-        moqDiscountPercent: parsedMoqDiscountPercent,
-        moqPricingMode: parsedMoqPricingMode,
-        logoEligible: parsedLogoEligible,
-        maxLogos: parsedMaxLogos,
-        color: color?.trim() || null,
-        brandId: parsedBrandId,
-        modelId: parsedModelId,
-        typeId: parsedTypeId,
-        weightLb: parsedWeightLb,
-        lengthIn: parsedLengthIn,
-        widthIn: parsedWidthIn,
-        heightIn: parsedHeightIn,
-        description: description?.trim() || null,
-        seoTitle, seoDescription, seoKeywords, slug,
-        ...imageFields,
-        imgAltOne, imgAltTwo, imgAltThree, imgAltFour,
-      },
-      include: { brand: { select: { name: true } }, model: { select: { name: true } }, productType: { select: { name: true } } },
-    });
+    const slugify = (val) =>
+      String(val || "")
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/(^-|-$)/g, "");
 
-    // ─── Sync with Fishbowl ───
-    try {
-      const fbResult = await fishbowl.syncProduct(product);
-      if (fbResult?.partNumber) {
-        product.fishbowlPartNumber = fbResult.partNumber;
+    const colorCode = (val) =>
+      String(val || "")
+        .toUpperCase()
+        .replace(/[^A-Z0-9]/g, "")
+        .slice(0, 4) || "CLR";
 
-        // Automatically pull current inventory from Fishbowl if it already exists there
-        const fbStock = await fishbowl.getPartInventory(fbResult.partNumber);
-        const updateData = { fishbowlPartNumber: fbResult.partNumber };
-        if (fbStock !== null) {
-          updateData.stock = fbStock;
-          product.stock = fbStock;
+    const variantsToCreate =
+      parsedColorVariants.length > 0
+        ? parsedColorVariants
+        : [
+            {
+              color: color?.trim() || null,
+              sku: sku?.trim() || null,
+              stock: parsedStock,
+              regularPrice: parsedRegularPrice,
+              salePrice: parsedSalePrice,
+              mtoAlways: parsedMtoAlways,
+            },
+          ];
+
+    const baseSlug = slug?.trim() || slugify(name);
+    const baseSku = sku?.trim() || null;
+    const createdProducts = [];
+
+    for (let idx = 0; idx < variantsToCreate.length; idx++) {
+      const variant = variantsToCreate[idx];
+      const isMulti = variantsToCreate.length > 1;
+      const colorSlugPart = variant.color ? slugify(variant.color) : `v${idx + 1}`;
+      const variantSlug = isMulti ? `${baseSlug}-${colorSlugPart}` : baseSlug;
+      const variantSku =
+        variant.sku ||
+        (baseSku ? (isMulti ? `${baseSku}-${colorCode(variant.color)}` : baseSku) : null);
+      const variantMtoAlways = Boolean(variant.mtoAlways);
+      const variantMtoEnabled = variantMtoAlways || parsedMtoEnabled;
+
+      const product = await prisma.product.create({
+        data: {
+          name: name.trim(),
+          sku: variantSku,
+          regularPrice: Number.isFinite(variant.regularPrice) && variant.regularPrice > 0 ? variant.regularPrice : parsedRegularPrice,
+          salePrice: variant.salePrice,
+          stock: Number.isFinite(variant.stock) ? variant.stock : parsedStock,
+          moqEnabled: parsedMoqEnabled,
+          moqQuantity: parsedMoqQuantity,
+          moqDiscountPercent: parsedMoqDiscountPercent,
+          moqPricingMode: parsedMoqPricingMode,
+          mtoEnabled: variantMtoEnabled,
+          mtoAlways: variantMtoAlways,
+          mtoThreshold: parsedMtoThreshold,
+          mtoLeadTimeWeeks: parsedMtoLeadTimeWeeks,
+          mtoMoqQuantity: parsedMtoMoqQuantity,
+          mtoPrice: parsedMtoPrice,
+          logoEligible: parsedLogoEligible,
+          maxLogos: parsedMaxLogos,
+          color: variant.color,
+          brandId: parsedBrandId,
+          modelId: parsedModelId,
+          typeId: parsedTypeId,
+          weightLb: parsedWeightLb,
+          lengthIn: parsedLengthIn,
+          widthIn: parsedWidthIn,
+          heightIn: parsedHeightIn,
+          description: description?.trim() || null,
+          seoTitle, seoDescription, seoKeywords,
+          slug: variantSlug,
+          ...imageFields,
+          imgAltOne, imgAltTwo, imgAltThree, imgAltFour,
+        },
+        include: { brand: { select: { name: true } }, model: { select: { name: true } }, productType: { select: { name: true } } },
+      });
+
+      // ─── Sync each color variant with Fishbowl (non-fatal if Fishbowl server is offline) ───
+      try {
+        const fbResult = await fishbowl.syncProduct(product);
+        if (fbResult?.partNumber) {
+          product.fishbowlPartNumber = fbResult.partNumber;
+
+          const fbStock = await fishbowl.getPartInventory(fbResult.partNumber);
+          const updateData = { fishbowlPartNumber: fbResult.partNumber };
+          if (fbStock !== null) {
+            updateData.stock = fbStock;
+            product.stock = fbStock;
+          }
+
+          await prisma.product.update({
+            where: { id: product.id },
+            data: updateData,
+          });
+          console.log(`[Fishbowl Sync] Product ${product.id} (${variant.color || "default"}) synced as part "${fbResult.partNumber}" (Stock: ${product.stock})`);
         }
-
-        await prisma.product.update({
-          where: { id: product.id },
-          data: updateData,
-        });
-        console.log(`[Fishbowl Sync] Product ${product.id} successfully synced as part "${fbResult.partNumber}" (Current Stock: ${product.stock})`);
+      } catch (fbErr) {
+        console.error(`[Fishbowl Sync Warning] Failed to sync product ${product.id} (${variant.color || "default"}) to Fishbowl:`, fbErr.message);
       }
-    } catch (fbErr) {
-      console.error(`[Fishbowl Sync Warning] Failed to sync product ${product.id} to Fishbowl:`, fbErr.message);
+
+      createdProducts.push(product);
     }
 
-    res.status(201).json({ message: "Product created", product });
+    res.status(201).json({
+      message:
+        createdProducts.length > 1
+          ? `Created ${createdProducts.length} color variants`
+          : "Product created",
+      product: createdProducts[0],
+      products: createdProducts,
+    });
   } catch (error) {
     console.error("Create product error:", error);
     res.status(500).json({ message: "Failed to create product", error: error.message });
@@ -151,6 +245,7 @@ const updateProduct = async (req, res) => {
     weightLb, lengthIn, widthIn, heightIn, description, seoTitle,
     seoDescription, seoKeywords, slug, imgAltOne, imgAltTwo, imgAltThree, imgAltFour,
     moqEnabled, moqQuantity, moqDiscountPercent, moqPricingMode,
+    mtoEnabled, mtoAlways, mtoThreshold, mtoLeadTimeWeeks, mtoMoqQuantity, mtoPrice,
     logoEligible, maxLogos,
   } = req.body;
 
@@ -209,6 +304,31 @@ const updateProduct = async (req, res) => {
     }
     if (maxLogos !== undefined && maxLogos !== "") {
       updateData.maxLogos = Math.min(10, Math.max(1, parseInt(maxLogos, 10) || 1));
+    }
+    if (mtoAlways !== undefined) {
+      updateData.mtoAlways = mtoAlways === true || mtoAlways === "true" || mtoAlways === "1" || mtoAlways === 1;
+      if (updateData.mtoAlways) updateData.mtoEnabled = true;
+    }
+    if (mtoEnabled !== undefined) {
+      const parsed = mtoEnabled === true || mtoEnabled === "true" || mtoEnabled === "1" || mtoEnabled === 1;
+      updateData.mtoEnabled = updateData.mtoAlways ? true : parsed;
+    }
+    if (mtoThreshold !== undefined && mtoThreshold !== "") {
+      updateData.mtoThreshold = Math.max(0, parseInt(mtoThreshold, 10) || 0);
+    }
+    if (mtoLeadTimeWeeks !== undefined && mtoLeadTimeWeeks !== "") {
+      updateData.mtoLeadTimeWeeks = Math.max(1, parseInt(mtoLeadTimeWeeks, 10) || 4);
+    }
+    if (mtoMoqQuantity !== undefined && mtoMoqQuantity !== "") {
+      updateData.mtoMoqQuantity = Math.max(2, parseInt(mtoMoqQuantity, 10) || 6);
+    }
+    if (mtoPrice !== undefined) {
+      updateData.mtoPrice =
+        mtoPrice === "" || mtoPrice === null || mtoPrice === "null"
+          ? null
+          : parseFloat(mtoPrice) > 0
+          ? parseFloat(mtoPrice)
+          : null;
     }
     if (color !== undefined) updateData.color = color?.trim() || null;
     if (brandId !== undefined) updateData.brandId = parseInt(brandId, 10);
@@ -396,7 +516,38 @@ const getProductById = async (req, res) => {
       return res.status(404).json({ message: "Product not found" });
     }
 
-    res.status(200).json(product);
+    const colorVariants = await prisma.product.findMany({
+      where: {
+        name: product.name,
+        brandId: product.brandId,
+        modelId: product.modelId,
+        typeId: product.typeId,
+      },
+      select: {
+        id: true,
+        name: true,
+        slug: true,
+        sku: true,
+        color: true,
+        stock: true,
+        regularPrice: true,
+        salePrice: true,
+        imageOne: true,
+        moqEnabled: true,
+        moqQuantity: true,
+        moqDiscountPercent: true,
+        moqPricingMode: true,
+        mtoEnabled: true,
+        mtoAlways: true,
+        mtoThreshold: true,
+        mtoLeadTimeWeeks: true,
+        mtoMoqQuantity: true,
+        mtoPrice: true,
+      },
+      orderBy: { id: "asc" },
+    });
+
+    res.status(200).json({ ...product, colorVariants });
   } catch (error) {
     console.error("Error fetching product:", error);
     res.status(500).json({ message: "Internal server error" });
@@ -421,7 +572,38 @@ const getProductBySlug = async (req, res) => {
       return res.status(404).json({ message: "Product not found" });
     }
 
-    res.status(200).json(product);
+    const colorVariants = await prisma.product.findMany({
+      where: {
+        name: product.name,
+        brandId: product.brandId,
+        modelId: product.modelId,
+        typeId: product.typeId,
+      },
+      select: {
+        id: true,
+        name: true,
+        slug: true,
+        sku: true,
+        color: true,
+        stock: true,
+        regularPrice: true,
+        salePrice: true,
+        imageOne: true,
+        moqEnabled: true,
+        moqQuantity: true,
+        moqDiscountPercent: true,
+        moqPricingMode: true,
+        mtoEnabled: true,
+        mtoAlways: true,
+        mtoThreshold: true,
+        mtoLeadTimeWeeks: true,
+        mtoMoqQuantity: true,
+        mtoPrice: true,
+      },
+      orderBy: { id: "asc" },
+    });
+
+    res.status(200).json({ ...product, colorVariants });
   } catch (error) {
     console.error("Error fetching product by slug:", error);
     res.status(500).json({ message: "Internal server error" });
@@ -857,6 +1039,12 @@ const searchProductsPublic = async (req, res) => {
         moqQuantity: p.moqQuantity,
         moqDiscountPercent: p.moqDiscountPercent !== null ? Number(p.moqDiscountPercent) : 0,
         moqPricingMode: p.moqPricingMode,
+        mtoEnabled: p.mtoEnabled,
+        mtoAlways: p.mtoAlways,
+        mtoThreshold: p.mtoThreshold,
+        mtoLeadTimeWeeks: p.mtoLeadTimeWeeks,
+        mtoMoqQuantity: p.mtoMoqQuantity,
+        mtoPrice: p.mtoPrice !== null ? Number(p.mtoPrice) : null,
         logoEligible: p.logoEligible,
         maxLogos: p.maxLogos,
         description: p.description,

@@ -1,10 +1,13 @@
 import { useEffect, useState } from "react";
-import { useParams, Link } from "react-router-dom";
+import { useParams, Link, useNavigate } from "react-router-dom";
 import { BASE_API, API_HOST } from "../utils/api";
 import { ArrowLeft, ArrowRight, ChevronRight } from "lucide-react";
 import { useCart } from "../context/CartContext";
 import {
   getMoqConfig,
+  getMtoConfig,
+  isStrictMtoProduct,
+  evaluateMtoStatus,
   getBasePrice,
   getSingleUnitPrice,
   getWholesaleUnitPrice,
@@ -15,10 +18,33 @@ import {
   isSingleUnitSurchargeActive,
   getMoqBadgeText,
 } from "../utils/moq";
+import MadeToOrderBanner, { MadeToOrderIcon } from "../components/common/MadeToOrderBadge";
 import SEO from "../components/common/SEO";
+
+const COLOR_HEX_MAP = {
+  black: "#18181A",
+  beige: "#D4C4A8",
+  burberry: "#2E3B4E",
+  midnight: "#22262B",
+  rift: "#4C5148",
+  strata: "#5C5447",
+  tan: "#C9B28A",
+  navy: "#1E2E4A",
+  green: "#254A33",
+  white: "#F5F5F5",
+  gray: "#7D828A",
+  grey: "#7D828A",
+  red: "#9B2C2C",
+};
+
+function getColorSwatchHex(colorName) {
+  const key = String(colorName || "").trim().toLowerCase();
+  return COLOR_HEX_MAP[key] || "#9CA3AF";
+}
 
 export default function ProductDetail() {
   const { slug } = useParams();
+  const navigate = useNavigate();
   const [product, setProduct] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -38,6 +64,12 @@ export default function ProductDetail() {
         if (!res.ok) throw new Error("Failed to load product");
         const data = await res.json();
         setProduct(data);
+        setActiveImage(0);
+        if (isStrictMtoProduct(data)) {
+          setQuantity(getMtoConfig(data).mtoMoqQuantity);
+        } else {
+          setQuantity(1);
+        }
       } catch (err) {
         setError(err.message);
       } finally {
@@ -111,7 +143,9 @@ export default function ProductDetail() {
     product.imgAltFour,
   ].filter((_, i) => [product.imageOne, product.imageTwo, product.imageThree, product.imageFour][i]);
 
-  const isOutOfStock = product.stock === 0;
+  const strictMto = isStrictMtoProduct(product);
+  const mtoStatus = evaluateMtoStatus(product, quantity);
+  const isOutOfStock = product.stock === 0 && !strictMto && !getMtoConfig(product).mtoEnabled;
 
   return (
     <>
@@ -255,6 +289,13 @@ export default function ProductDetail() {
                   </div>
                 )}
 
+                {/* MADE TO ORDER ICON BADGE */}
+                {mtoStatus.isMto && (
+                  <div className="absolute top-4 right-4 bg-white/95 backdrop-blur-xs rounded-2xl p-2 shadow-lg border border-amber-300">
+                    <MadeToOrderIcon className="w-16 h-16 text-black" />
+                  </div>
+                )}
+
                 {/* Prev */}
                 {images.length > 1 && (
                   <button
@@ -309,15 +350,70 @@ export default function ProductDetail() {
               dangerouslySetInnerHTML={{ __html: product.description }}
             />
 
+            {/* Color / Fabric Swatch Selector (Multiple Color Variants) */}
+            {Array.isArray(product.colorVariants) && product.colorVariants.length > 1 ? (
+              <div className="mb-5">
+                <p className="text-sm font-semibold text-gray-800 mb-2">
+                  Color / Fabric: <span className="text-amber-700">{product.color || "Standard"}</span>
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  {product.colorVariants.map((variant) => {
+                    const isSelected = variant.id === product.id;
+                    return (
+                      <button
+                        key={variant.id}
+                        type="button"
+                        onClick={() => {
+                          if (!isSelected) {
+                            navigate(`/product/${variant.slug || variant.id}`);
+                          }
+                        }}
+                        className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold border transition cursor-pointer ${
+                          isSelected
+                            ? "border-[#f9c821] bg-amber-50 text-black ring-2 ring-[#f9c821]/40"
+                            : "border-gray-300 bg-white text-gray-700 hover:border-amber-400"
+                        }`}
+                      >
+                        <span
+                          className="w-4 h-4 rounded-full border border-black/25 shrink-0"
+                          style={{ backgroundColor: getColorSwatchHex(variant.color) }}
+                        />
+                        <span>{variant.color || "Standard"}</span>
+                        {isStrictMtoProduct(variant) && (
+                          <span className="text-[9px] font-bold uppercase px-1.5 py-0.5 rounded bg-amber-100 text-amber-800">
+                            MTO
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            ) : product.color ? (
+              <div className="mb-4 flex items-center gap-2 text-sm">
+                <span className="font-semibold text-gray-700">Color:</span>
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full border border-gray-300 bg-gray-50 text-xs font-medium text-gray-800">
+                  <span
+                    className="w-3.5 h-3.5 rounded-full border border-black/20"
+                    style={{ backgroundColor: getColorSwatchHex(product.color) }}
+                  />
+                  {product.color}
+                </span>
+              </div>
+            ) : null}
+
+            {/* Made to Order (MTO) Prompt Banner */}
+            <MadeToOrderBanner mtoStatus={mtoStatus} qty={quantity} />
 
             {(() => {
               const { enabled: moqEnabled, moqQty, discountPercent, pricingMode } = getMoqConfig(product);
+              const mtoCfg = getMtoConfig(product);
               const basePrice = getBasePrice(product);
               const singleUnitPrice = getSingleUnitPrice(product);
               const wholesaleUnitPrice = getWholesaleUnitPrice(product);
               const activeUnitPrice = getEffectiveUnitPrice(product, quantity);
-              const moqDiscounted = isMoqDiscountActive(product, quantity);
-              const singleSurchargeActive = isSingleUnitSurchargeActive(product, quantity);
+              const moqDiscounted = isMoqDiscountActive(product, quantity) && !mtoCfg.mtoPrice;
+              const singleSurchargeActive = !strictMto && isSingleUnitSurchargeActive(product, quantity);
               const badgeText = getMoqBadgeText(product, false);
 
               return (
@@ -344,36 +440,47 @@ export default function ProductDetail() {
                     )}
                   </div>
 
-                  {moqEnabled && (
+                  {(moqEnabled || strictMto) && (
                     <div className="mb-5 p-3.5 rounded-xl border border-amber-200 bg-amber-50/70 space-y-2.5">
                       <div className="flex flex-wrap gap-2">
+                        {!strictMto && (
+                          <button
+                            type="button"
+                            onClick={() => setQuantity(1)}
+                            className={`px-3.5 py-2 rounded-lg text-sm font-semibold border transition cursor-pointer ${
+                              quantity === 1
+                                ? "bg-[#f9c821] text-black border-[#f9c821] shadow-sm"
+                                : "bg-white text-gray-700 border-gray-300 hover:border-amber-400"
+                            }`}
+                          >
+                            1 pc{pricingMode === "SURCHARGE" && discountPercent > 0 ? ` (+${discountPercent}%)` : ""} — ${singleUnitPrice.toFixed(2)}
+                          </button>
+                        )}
                         <button
                           type="button"
-                          onClick={() => setQuantity(1)}
+                          onClick={() => {
+                            const targetMin = strictMto ? mtoCfg.mtoMoqQuantity : moqQty;
+                            setQuantity(quantity >= targetMin ? quantity : targetMin);
+                          }}
                           className={`px-3.5 py-2 rounded-lg text-sm font-semibold border transition cursor-pointer ${
-                            quantity === 1
-                              ? "bg-[#f9c821] text-black border-[#f9c821] shadow-sm"
-                              : "bg-white text-gray-700 border-gray-300 hover:border-amber-400"
-                          }`}
-                        >
-                          1 pc{pricingMode === "SURCHARGE" && discountPercent > 0 ? ` (+${discountPercent}%)` : ""} — ${singleUnitPrice.toFixed(2)}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setQuantity(quantity >= moqQty ? quantity : moqQty)}
-                          className={`px-3.5 py-2 rounded-lg text-sm font-semibold border transition cursor-pointer ${
-                            quantity >= moqQty
+                            quantity >= (strictMto ? mtoCfg.mtoMoqQuantity : moqQty)
                               ? "bg-emerald-600 text-white border-emerald-600 shadow-sm"
                               : "bg-white text-gray-700 border-gray-300 hover:border-emerald-500"
                           }`}
                         >
-                          {pricingMode === "SURCHARGE"
+                          {strictMto
+                            ? `${mtoCfg.mtoMoqQuantity}+ pcs (Made to Order) — $${getEffectiveUnitPrice(product, mtoCfg.mtoMoqQuantity).toFixed(2)}/ea`
+                            : pricingMode === "SURCHARGE"
                             ? `${moqQty}+ pcs (Wholesale) — $${wholesaleUnitPrice.toFixed(2)}/ea`
                             : `${moqQty}+ pcs (Save ${discountPercent}%) — $${wholesaleUnitPrice.toFixed(2)}/ea`}
                         </button>
                       </div>
                       <p className="text-xs text-amber-900/80">
-                        {pricingMode === "SURCHARGE" ? (
+                        {strictMto ? (
+                          <>
+                            Made to Order: Minimum order is <strong>{mtoCfg.mtoMoqQuantity}+ pcs</strong> (quantities 1–{mtoCfg.mtoMoqQuantity - 1} are disabled). Estimated delivery: <strong>{mtoCfg.mtoLeadTimeWeeks} weeks</strong>.
+                          </>
+                        ) : pricingMode === "SURCHARGE" ? (
                           <>
                             Wholesale MOQ: Order <strong>{moqQty}+ pcs</strong> at wholesale price (<strong>${wholesaleUnitPrice.toFixed(2)}/ea</strong>) or <strong>1 pc</strong> at single-unit pricing (<strong>+{discountPercent}%</strong>)
                             {moqQty > 2 ? ` (quantities 2–${moqQty - 1} are not available)` : ""}. MOQ applies per color and cannot be combined.
@@ -434,6 +541,14 @@ export default function ProductDetail() {
                         moqQuantity: moqQty,
                         moqDiscountPercent: discountPercent,
                         moqPricingMode: pricingMode,
+                        stock: product.stock,
+                        color: product.color || null,
+                        mtoEnabled: mtoCfg.mtoEnabled,
+                        mtoAlways: mtoCfg.mtoAlways,
+                        mtoThreshold: mtoCfg.mtoThreshold,
+                        mtoLeadTimeWeeks: mtoCfg.mtoLeadTimeWeeks,
+                        mtoMoqQuantity: mtoCfg.mtoMoqQuantity,
+                        mtoPrice: mtoCfg.mtoPrice,
                         image: `${API_HOST}/uploads/products/${images[0]}`,
                         quantity: quantity,
                       });

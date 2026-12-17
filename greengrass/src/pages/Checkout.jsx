@@ -3,6 +3,9 @@ import { useNavigate } from "react-router-dom";
 import { useCart } from "../context/CartContext";
 import {
   getMoqConfig,
+  getMtoConfig,
+  isStrictMtoProduct,
+  evaluateMtoStatus,
   getSingleUnitPrice,
   getWholesaleUnitPrice,
   getNextAllowedQty,
@@ -11,6 +14,7 @@ import {
   isSingleUnitSurchargeActive,
   getMoqBadgeText,
 } from "../utils/moq";
+import MadeToOrderBanner from "../components/MadeToOrderBadge";
 import cardImg from "/assets/cpm_club_car.webp";
 import {
   ArrowRight, Trash2, ShoppingCart, Check, CreditCard, Lock, Loader2,
@@ -665,14 +669,18 @@ export default function Checkout() {
                   items.map((item) => {
                     const maxStock = item.stock || 0;
                     const { enabled: moqEnabled, moqQty, discountPercent, pricingMode } = getMoqConfig(item);
+                    const mtoCfg = getMtoConfig(item);
+                    const strictMto = isStrictMtoProduct(item);
+                    const mtoStatus = evaluateMtoStatus(item, item.qty);
                     const singleUnitPrice = getSingleUnitPrice(item);
                     const wholesaleUnitPrice = getWholesaleUnitPrice(item);
                     const moqDiscounted = isMoqDiscountActive(item, item.qty);
-                    const singleSurcharge = isSingleUnitSurchargeActive(item, item.qty);
+                    const singleSurcharge = !strictMto && isSingleUnitSurchargeActive(item, item.qty);
                     const badgeText = getMoqBadgeText(item, true);
                     const nextQty = getNextAllowedQty(item.qty, item);
                     const prevQty = getPrevAllowedQty(item.qty, item);
-                    const canIncrease = maxStock <= 0 || nextQty <= maxStock;
+                    // Allow exceeding stock when MTO is enabled (switches full line to MTO without touching in-stock units)
+                    const canIncrease = mtoCfg.mtoEnabled || maxStock <= 0 || nextQty <= maxStock;
 
                     return (
                       <div
@@ -749,40 +757,49 @@ export default function Checkout() {
                           </div>
                         </div>
 
-                        {moqEnabled && (
+                        {(moqEnabled || strictMto) && (
                           <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-gray-200/80 text-[11px]">
                             <div className="flex items-center gap-1.5">
+                              {!strictMto && (
+                                <button
+                                  type="button"
+                                  onClick={() => updateQty(item.id, 1, "down")}
+                                  className={`px-2 py-0.5 rounded font-semibold border transition ${
+                                    item.qty === 1
+                                      ? "bg-[#f9c821] text-black border-[#f9c821]"
+                                      : "bg-white text-gray-600 border-gray-300 hover:border-amber-400"
+                                  }`}
+                                >
+                                  1 pc{pricingMode === "SURCHARGE" && discountPercent > 0 ? ` (+${discountPercent}%)` : ""} (${singleUnitPrice.toFixed(2)})
+                                </button>
+                              )}
                               <button
                                 type="button"
-                                onClick={() => updateQty(item.id, 1, "down")}
-                                className={`px-2 py-0.5 rounded font-semibold border transition ${
-                                  item.qty === 1
-                                    ? "bg-[#f9c821] text-black border-[#f9c821]"
-                                    : "bg-white text-gray-600 border-gray-300 hover:border-amber-400"
-                                }`}
-                              >
-                                1 pc{pricingMode === "SURCHARGE" && discountPercent > 0 ? ` (+${discountPercent}%)` : ""} (${singleUnitPrice.toFixed(2)})
-                              </button>
-                              <button
-                                type="button"
-                                disabled={maxStock > 0 && moqQty > maxStock}
-                                onClick={() => updateQty(item.id, Math.max(moqQty, item.qty), "up")}
+                                disabled={!mtoCfg.mtoEnabled && maxStock > 0 && moqQty > maxStock}
+                                onClick={() => updateQty(item.id, Math.max(strictMto ? mtoCfg.mtoMoqQuantity : moqQty, item.qty), "up")}
                                 className={`px-2 py-0.5 rounded font-semibold border transition disabled:opacity-40 ${
-                                  item.qty >= moqQty
+                                  item.qty >= (strictMto ? mtoCfg.mtoMoqQuantity : moqQty)
                                     ? "bg-emerald-600 text-white border-emerald-600"
                                     : "bg-white text-emerald-700 border-emerald-300 hover:bg-emerald-50"
                                 }`}
                               >
-                                {pricingMode === "SURCHARGE"
+                                {strictMto
+                                  ? `${mtoCfg.mtoMoqQuantity}+ pcs (MTO)`
+                                  : pricingMode === "SURCHARGE"
                                   ? `${moqQty}+ pcs (Wholesale — $${wholesaleUnitPrice.toFixed(2)}/ea)`
                                   : `${moqQty}+ pcs (${discountPercent}% off — $${wholesaleUnitPrice.toFixed(2)}/ea)`}
                               </button>
                             </div>
                             <span className="text-gray-500">
-                              Per color only{moqQty > 2 ? ` (qty 2–${moqQty - 1} N/A)` : ""}
+                              {strictMto
+                                ? `MTO min ${mtoCfg.mtoMoqQuantity} pcs (1–${mtoCfg.mtoMoqQuantity - 1} N/A)`
+                                : `Per color only${moqQty > 2 ? ` (qty 2–${moqQty - 1} N/A)` : ""}`}
                             </span>
                           </div>
                         )}
+
+                        {/* Made to Order (MTO) Banner & 4-Week Delivery Prompt */}
+                        <MadeToOrderBanner mtoStatus={mtoStatus} qty={item.qty} />
 
                         {/* Custom User Logo Attachment (Green Grass — Soft Coolers, Bag Covers, etc.) */}
                         {Boolean(item.logoEligible) && (

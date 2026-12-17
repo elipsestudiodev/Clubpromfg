@@ -22,7 +22,7 @@ export const CartProvider = ({ children }) => {
   // Auto-enrich cart items missing SKU or MOQ metadata from backend API
   useEffect(() => {
     cartItems.forEach(async (item) => {
-      if ((!item.sku || item.moqEnabled === undefined || item.moqPricingMode === undefined) && item.id) {
+      if ((!item.sku || item.moqEnabled === undefined || item.moqPricingMode === undefined || item.mtoEnabled === undefined) && item.id) {
         try {
           const res = await fetch(`${BASE_API}/product/${item.id}`);
           if (res.ok) {
@@ -43,6 +43,14 @@ export const CartProvider = ({ children }) => {
                     moqQuantity: data.moqQuantity || 6,
                     moqDiscountPercent: Number(data.moqDiscountPercent ?? 10),
                     moqPricingMode: data.moqPricingMode || "DISCOUNT",
+                    stock: Number(data.stock ?? i.stock ?? 0),
+                    color: data.color || i.color || null,
+                    mtoEnabled: Boolean(data.mtoEnabled || data.mtoAlways),
+                    mtoAlways: Boolean(data.mtoAlways),
+                    mtoThreshold: Number(data.mtoThreshold ?? 0),
+                    mtoLeadTimeWeeks: Number(data.mtoLeadTimeWeeks ?? 4),
+                    mtoMoqQuantity: Number(data.mtoMoqQuantity ?? 6),
+                    mtoPrice: data.mtoPrice !== null && data.mtoPrice !== undefined ? Number(data.mtoPrice) : null,
                   };
                   const validQty = normalizeAllowedQty(i.quantity, enriched, "up");
                   return {
@@ -71,6 +79,14 @@ export const CartProvider = ({ children }) => {
         moqQuantity: product.moqQuantity || 6,
         moqDiscountPercent: Number(product.moqDiscountPercent ?? 10),
         moqPricingMode: product.moqPricingMode || "DISCOUNT",
+        stock: Number(product.stock ?? 0),
+        color: product.color || null,
+        mtoEnabled: Boolean(product.mtoEnabled || product.mtoAlways),
+        mtoAlways: Boolean(product.mtoAlways),
+        mtoThreshold: Number(product.mtoThreshold ?? 0),
+        mtoLeadTimeWeeks: Number(product.mtoLeadTimeWeeks ?? 4),
+        mtoMoqQuantity: Number(product.mtoMoqQuantity ?? 6),
+        mtoPrice: product.mtoPrice !== null && product.mtoPrice !== undefined ? Number(product.mtoPrice) : null,
       };
 
       const existing = prev.find((item) => item.id === product.id);

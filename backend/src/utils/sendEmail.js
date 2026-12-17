@@ -81,6 +81,10 @@ const sendOrderConfirmationEmail = async ({
     const price = Number(item.price || item.priceAtOrder || 0).toFixed(2);
     const lineTotal = (Number(price) * Number(qty)).toFixed(2);
 
+    const mtoHtml = item.isMto
+      ? `<div style="margin-top: 4px; display: inline-block; font-size: 11px; font-weight: 700; color: #92400e; background: #fef3c7; border: 1px solid #fcd34d; padding: 2px 8px; border-radius: 4px;">Made to Order (MTO) — Estimated ${item.mtoLeadTimeWeeks || 4}-Week Delivery</div>`
+      : "";
+
     const logosList = Array.isArray(item.logos) ? item.logos : [];
     const logosHtml = logosList.length > 0
       ? `<div style="margin-top: 4px; font-size: 12px; color: #555;">Custom Logo${logosList.length > 1 ? "s" : ""}: ${logosList
@@ -92,6 +96,7 @@ const sendOrderConfirmationEmail = async ({
       <tr>
         <td style="padding: 12px 0; border-bottom: 1px solid #f0f0f0; color: #222;">
           <div style="font-weight: 600; font-size: 14px;">${name}</div>
+          ${mtoHtml}
           ${logosHtml}
         </td>
         <td style="padding: 12px 0; border-bottom: 1px solid #f0f0f0; text-align: center; color: #666; font-size: 14px;">

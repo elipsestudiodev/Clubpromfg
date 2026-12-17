@@ -4,7 +4,11 @@ const querystring = require("querystring");
 const { sendClubProOrderWebhook } = require("../utils/clubProWebhook");
 const { sendOrderConfirmationEmail } = require("../utils/sendEmail");
 const fishbowl = require("../services/fishbowlService");
-const { validateMoqQuantity, getEffectiveUnitPrice } = require("../utils/moqHelper");
+const {
+  validateMoqQuantity,
+  getEffectiveUnitPrice,
+  evaluateMtoStatus,
+} = require("../utils/moqHelper");
 
 const prisma = new PrismaClient();
 
@@ -91,17 +95,13 @@ exports.dimeCharge = async (req, res) => {
       where: { id: { in: productIds } },
     });
 
+    const mtoStatusByProduct = new Map();
+
     for (const [pIdStr, totalQty] of Object.entries(requestedQtyByProduct)) {
       const pId = Number(pIdStr);
       const product = products.find((p) => p.id === pId);
       if (!product) {
         return res.status(400).json({ success: false, message: `Product #${pId} not found` });
-      }
-
-      // ── Wholesale MOQ Validation (strictly per product/color — cannot be combined) ──
-      const moqCheck = validateMoqQuantity(product, totalQty);
-      if (!moqCheck.valid) {
-        return res.status(400).json({ success: false, message: moqCheck.message });
       }
 
       // ── Live Fishbowl Inventory Check (Fishbowl as Single Source of Truth) ──
@@ -110,7 +110,6 @@ exports.dimeCharge = async (req, res) => {
         try {
           const liveStock = await fishbowl.getPartInventory(partNumber);
           if (liveStock !== null) {
-            // Keep local DB and Dashboard synchronized with Fishbowl
             if (product.stock !== liveStock) {
               await prisma.product.update({
                 where: { id: pId },
@@ -118,20 +117,25 @@ exports.dimeCharge = async (req, res) => {
               });
               product.stock = liveStock;
             }
-
-            if (liveStock < totalQty) {
-              return res.status(400).json({
-                success: false,
-                message: `Insufficient stock in Fishbowl for "${product.name}". Available: ${liveStock}, Requested: ${totalQty}`,
-              });
-            }
           }
         } catch (fbErr) {
           console.warn(`[Fishbowl Pre-Order Stock Check Warning for ${partNumber}]:`, fbErr.message);
         }
       }
 
-      if (product.stock < totalQty) {
+      // ── Wholesale MOQ & MTO Quantity Validation (strictly per product/color) ──
+      const moqCheck = validateMoqQuantity(product, totalQty);
+      if (!moqCheck.valid) {
+        return res.status(400).json({ success: false, message: moqCheck.message });
+      }
+
+      // ── MTO Evaluation ──
+      // Client Rule: If item is MTO (mtoAlways, stock <= mtoThreshold, or qty > stock),
+      // DO NOT block checkout for insufficient stock and DO NOT touch warehouse stock.
+      const mtoEval = evaluateMtoStatus(product, totalQty);
+      mtoStatusByProduct.set(pId, mtoEval);
+
+      if (!mtoEval.isMto && product.stock < totalQty) {
         return res.status(400).json({
           success: false,
           message: `Insufficient stock for "${product.name}". Available: ${product.stock}, Requested: ${totalQty}`,
@@ -229,10 +233,14 @@ exports.dimeCharge = async (req, res) => {
         }
       }
 
+      const mtoEval = mtoStatusByProduct.get(pId) || { isMto: false, leadTimeWeeks: null };
+
       pricedItems.push({
         ...item,
         price: effectivePrice,
         logos: resolvedLogos,
+        isMto: Boolean(mtoEval.isMto),
+        mtoLeadTimeWeeks: mtoEval.isMto ? mtoEval.leadTimeWeeks : null,
       });
     }
 
@@ -352,9 +360,11 @@ exports.dimeCharge = async (req, res) => {
             shipPhone:      shipAddr.phone    || customer.phone             || null,
             items: {
               create: pricedItems.map((item) => ({
-                productId:    Number(item.id),
-                quantity:     item.qty,
-                priceAtOrder: Number(item.price),
+                productId:        Number(item.id),
+                quantity:         item.qty,
+                priceAtOrder:     Number(item.price),
+                isMto:            Boolean(item.isMto),
+                mtoLeadTimeWeeks: item.isMto ? (item.mtoLeadTimeWeeks || 4) : null,
                 ...(item.logos?.length
                   ? {
                       logos: {
@@ -421,6 +431,13 @@ exports.dimeCharge = async (req, res) => {
                 sku:      product?.sku || "",
                 quantity: item.qty,
                 price:    Number(item.price).toFixed(2),
+                ...(item.isMto
+                  ? {
+                      is_mto: true,
+                      fulfillment_type: "MTO",
+                      lead_time_weeks: item.mtoLeadTimeWeeks || 4,
+                    }
+                  : {}),
                 ...(item.logos?.length
                   ? {
                       custom_logos: item.logos.map((l) => ({
@@ -439,10 +456,18 @@ exports.dimeCharge = async (req, res) => {
           // Non-fatal — order already created
         }
 
-        // 3. Decrement stock
+        // 3. Decrement stock ONLY for in-stock (non-MTO) items!
+        // Client Rule: If an order switches to MTO (e.g. 6 in stock, customer orders 7 or 12),
+        // the existing inventory (6) DOES NOT get touched.
         for (const [pIdStr, totalQty] of Object.entries(requestedQtyByProduct)) {
+          const pId = Number(pIdStr);
+          const mtoEval = mtoStatusByProduct.get(pId);
+          if (mtoEval?.isMto) {
+            console.log(`[MTO] Skipping stock decrement for Product #${pId} (qty ${totalQty} fulfilled as MTO, ${mtoEval.leadTimeWeeks}-week lead time)`);
+            continue;
+          }
           await tx.product.update({
-            where: { id: Number(pIdStr) },
+            where: { id: pId },
             data:  { stock: { decrement: totalQty } },
           });
         }

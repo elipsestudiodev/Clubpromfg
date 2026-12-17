@@ -37,6 +37,12 @@ const productSchema = z.object({
   moqQuantity: z.coerce.number().int().min(2).optional().default(6),
   moqDiscountPercent: z.coerce.number().min(0).max(500).optional().default(10),
   moqPricingMode: z.enum(["DISCOUNT", "SURCHARGE"]).optional().default("DISCOUNT"),
+  mtoEnabled: z.boolean().optional().default(false),
+  mtoAlways: z.boolean().optional().default(false),
+  mtoThreshold: z.coerce.number().int().min(0).optional().default(0),
+  mtoLeadTimeWeeks: z.coerce.number().int().min(1).optional().default(4),
+  mtoMoqQuantity: z.coerce.number().int().min(2).optional().default(6),
+  mtoPrice: z.union([z.coerce.number().min(0), z.literal(""), z.null()]).optional(),
   logoEligible: z.boolean().optional().default(false),
   maxLogos: z.coerce.number().int().min(1).max(10).optional().default(1),
   brandId: z.string().min(1, "Brand is required"),
@@ -77,6 +83,77 @@ export default function AddProduct() {
   const [fishbowlLookupSku, setFishbowlLookupSku] = useState("");
   const [isFetchingFishbowl, setIsFetchingFishbowl] = useState(false);
   const [fishbowlLocationInfo, setFishbowlLocationInfo] = useState(null);
+
+  // Multi-Color Variants builder (synced with ClubPro 3D Configurator + Fishbowl)
+  const PRESET_COLORS = [
+    { name: "Black", hex: "#18181A", code: "BLK" },
+    { name: "Beige", hex: "#D4C4A8", code: "BEI" },
+    { name: "Burberry", hex: "#2E3B4E", code: "BUR" },
+    { name: "Midnight", hex: "#22262B", code: "MID" },
+    { name: "Rift", hex: "#4C5148", code: "RFT" },
+    { name: "Strata", hex: "#5C5447", code: "STR" },
+    { name: "Tan", hex: "#C9B28A", code: "TAN" },
+    { name: "Navy", hex: "#1E2E4A", code: "NVY" },
+    { name: "Green", hex: "#254A33", code: "GRN" },
+    { name: "White", hex: "#F5F5F5", code: "WHT" },
+    { name: "Gray", hex: "#7D828A", code: "GRY" },
+    { name: "Red", hex: "#9B2C2C", code: "RED" },
+  ];
+  const [colorVariants, setColorVariants] = useState([]);
+  const [customColorInput, setCustomColorInput] = useState("");
+
+  const togglePresetColor = (preset) => {
+    setColorVariants((prev) => {
+      const exists = prev.some((v) => v.color.toLowerCase() === preset.name.toLowerCase());
+      if (exists) {
+        return prev.filter((v) => v.color.toLowerCase() !== preset.name.toLowerCase());
+      }
+      const baseSku = (form.getValues("sku") || "").trim();
+      const basePrice = form.getValues("regularPrice") || "";
+      const baseStock = form.getValues("stock") ?? 0;
+      const baseMtoAlways = Boolean(form.getValues("mtoAlways"));
+      return [
+        ...prev,
+        {
+          color: preset.name,
+          hex: preset.hex,
+          sku: baseSku ? `${baseSku}-${preset.code}` : "",
+          stock: baseStock,
+          regularPrice: basePrice,
+          mtoAlways: baseMtoAlways,
+        },
+      ];
+    });
+  };
+
+  const addCustomColorVariant = () => {
+    const clean = customColorInput.trim();
+    if (!clean) return;
+    if (colorVariants.some((v) => v.color.toLowerCase() === clean.toLowerCase())) {
+      toast.warning(`Color "${clean}" is already added`);
+      return;
+    }
+    const baseSku = (form.getValues("sku") || "").trim();
+    const code = clean.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 4) || "CLR";
+    setColorVariants((prev) => [
+      ...prev,
+      {
+        color: clean,
+        hex: "#9CA3AF",
+        sku: baseSku ? `${baseSku}-${code}` : "",
+        stock: form.getValues("stock") ?? 0,
+        regularPrice: form.getValues("regularPrice") || "",
+        mtoAlways: Boolean(form.getValues("mtoAlways")),
+      },
+    ]);
+    setCustomColorInput("");
+  };
+
+  const updateColorVariantField = (idx, key, val) => {
+    setColorVariants((prev) =>
+      prev.map((v, i) => (i === idx ? { ...v, [key]: val } : v))
+    );
+  };
 
   const handleFishbowlLookup = async () => {
     const skuToFetch = fishbowlLookupSku.trim();
@@ -161,6 +238,12 @@ export default function AddProduct() {
       moqQuantity: 6,
       moqDiscountPercent: 10,
       moqPricingMode: "DISCOUNT",
+      mtoEnabled: false,
+      mtoAlways: false,
+      mtoThreshold: 0,
+      mtoLeadTimeWeeks: 4,
+      mtoMoqQuantity: 6,
+      mtoPrice: "",
       logoEligible: false,
       maxLogos: 1,
       brandId: "",
@@ -191,6 +274,8 @@ export default function AddProduct() {
   const watchedMoqQuantity = form.watch("moqQuantity");
   const watchedMoqDiscount = form.watch("moqDiscountPercent");
   const watchedMoqPricingMode = form.watch("moqPricingMode");
+  const watchedMtoEnabled = form.watch("mtoEnabled");
+  const watchedMtoAlways = form.watch("mtoAlways");
   const watchedLogoEligible = form.watch("logoEligible");
   const watchedRegularPrice = form.watch("regularPrice");
   const watchedSalePrice = form.watch("salePrice");
@@ -292,6 +377,17 @@ export default function AddProduct() {
       formData.append("moqPricingMode", data.moqPricingMode || "DISCOUNT");
       const maxMoqPct = data.moqPricingMode === "SURCHARGE" ? 500 : 90;
       formData.append("moqDiscountPercent", Math.min(maxMoqPct, Math.max(0, parseFloat(data.moqDiscountPercent ?? 10) || 0)));
+      formData.append("mtoEnabled", data.mtoEnabled || data.mtoAlways ? "true" : "false");
+      formData.append("mtoAlways", data.mtoAlways ? "true" : "false");
+      formData.append("mtoThreshold", Math.max(0, parseInt(data.mtoThreshold, 10) || 0));
+      formData.append("mtoLeadTimeWeeks", Math.max(1, parseInt(data.mtoLeadTimeWeeks, 10) || 4));
+      formData.append("mtoMoqQuantity", Math.max(2, parseInt(data.mtoMoqQuantity, 10) || 6));
+      if (data.mtoPrice !== "" && data.mtoPrice !== null && data.mtoPrice !== undefined && Number(data.mtoPrice) > 0) {
+        formData.append("mtoPrice", parseFloat(data.mtoPrice));
+      }
+      if (colorVariants.length > 0) {
+        formData.append("colorVariants", JSON.stringify(colorVariants));
+      }
       formData.append("logoEligible", data.logoEligible ? "true" : "false");
       formData.append("maxLogos", Math.min(10, Math.max(1, parseInt(data.maxLogos, 10) || 1)));
       formData.append("brandId", Number(data.brandId));
@@ -700,6 +796,248 @@ export default function AddProduct() {
                           </FormItem>
                         )}
                       />
+                    </div>
+                  )}
+                </div>
+
+                {/* Made to Order (MTO) Settings */}
+                <div className="md:col-span-2 rounded-lg border border-orange-200 bg-orange-50/50 dark:bg-orange-950/20 dark:border-orange-800/40 p-4 space-y-4">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div>
+                      <h4 className="text-sm font-semibold text-foreground">
+                        Made to Order (MTO) &amp; Inventory Threshold
+                      </h4>
+                      <p className="text-xs text-muted-foreground">
+                        When stock falls to/below threshold OR requested qty exceeds available stock, the entire order switches to MTO (in-stock inventory is NOT touched) with 4-week lead time &amp; Made-to-Order icon.
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-4 shrink-0">
+                      <FormField
+                        control={form.control}
+                        name="mtoEnabled"
+                        render={({ field }) => (
+                          <FormItem className="flex items-center gap-2 space-y-0">
+                            <FormControl>
+                              <input
+                                type="checkbox"
+                                checked={Boolean(field.value || watchedMtoAlways)}
+                                onChange={(e) => field.onChange(e.target.checked)}
+                                className="h-4 w-4 rounded border-gray-300 accent-orange-500 cursor-pointer"
+                              />
+                            </FormControl>
+                            <FormLabel className="text-sm font-medium cursor-pointer">
+                              Enable MTO
+                            </FormLabel>
+                          </FormItem>
+                        )}
+                      />
+                      <FormField
+                        control={form.control}
+                        name="mtoAlways"
+                        render={({ field }) => (
+                          <FormItem className="flex items-center gap-2 space-y-0">
+                            <FormControl>
+                              <input
+                                type="checkbox"
+                                checked={Boolean(field.value)}
+                                onChange={(e) => {
+                                  field.onChange(e.target.checked);
+                                  if (e.target.checked) form.setValue("mtoEnabled", true);
+                                }}
+                                className="h-4 w-4 rounded border-gray-300 accent-red-600 cursor-pointer"
+                              />
+                            </FormControl>
+                            <FormLabel className="text-sm font-medium cursor-pointer">
+                              Always MTO (Qty 1–5 Off)
+                            </FormLabel>
+                          </FormItem>
+                        )}
+                      />
+                    </div>
+                  </div>
+
+                  {(watchedMtoEnabled || watchedMtoAlways) && (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4 pt-2 border-t border-orange-200/70 dark:border-orange-800/40">
+                      <FormField
+                        control={form.control}
+                        name="mtoThreshold"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>MTO Stock Threshold</FormLabel>
+                            <FormControl>
+                              <Input type="number" min="0" step="1" placeholder="0" {...field} value={field.value ?? 0} />
+                            </FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                      <FormField
+                        control={form.control}
+                        name="mtoMoqQuantity"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>MTO Minimum Qty</FormLabel>
+                            <FormControl>
+                              <Input type="number" min="2" step="1" placeholder="6" {...field} value={field.value ?? 6} />
+                            </FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                      <FormField
+                        control={form.control}
+                        name="mtoLeadTimeWeeks"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>Lead Time (Weeks)</FormLabel>
+                            <FormControl>
+                              <Input type="number" min="1" step="1" placeholder="4" {...field} value={field.value ?? 4} />
+                            </FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                      <FormField
+                        control={form.control}
+                        name="mtoPrice"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>Custom MTO Price ($)</FormLabel>
+                            <FormControl>
+                              <Input
+                                type="number"
+                                min="0"
+                                step="0.01"
+                                placeholder="Optional"
+                                {...field}
+                                value={field.value ?? ""}
+                              />
+                            </FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                    </div>
+                  )}
+                </div>
+
+                {/* Multi-Color Variants Builder (Configurator + QuickShop + Fishbowl) */}
+                <div className="md:col-span-2 rounded-lg border border-purple-200 bg-purple-50/40 dark:bg-purple-950/20 dark:border-purple-800/40 p-4 space-y-3">
+                  <div>
+                    <h4 className="text-sm font-semibold text-foreground">
+                      Multi-Color Variants (Optional — Creates Separate Color SKUs &amp; Syncs Each to Fishbowl)
+                    </h4>
+                    <p className="text-xs text-muted-foreground">
+                      Select multiple colors below to create all color variants in one click (matches 3D Configurator &amp; QuickShop color swatches). Leave empty to create a single product.
+                    </p>
+                  </div>
+
+                  <div className="flex flex-wrap gap-2">
+                    {PRESET_COLORS.map((preset) => {
+                      const active = colorVariants.some(
+                        (v) => v.color.toLowerCase() === preset.name.toLowerCase()
+                      );
+                      return (
+                        <button
+                          key={preset.name}
+                          type="button"
+                          onClick={() => togglePresetColor(preset)}
+                          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border transition cursor-pointer ${
+                            active
+                              ? "bg-purple-600 text-white border-purple-600 shadow-xs"
+                              : "bg-white text-gray-700 border-gray-300 hover:border-purple-400"
+                          }`}
+                        >
+                          <span
+                            className="w-3 h-3 rounded-full border border-black/20 shrink-0"
+                            style={{ backgroundColor: preset.hex }}
+                          />
+                          {preset.name}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <div className="flex gap-2 max-w-sm">
+                    <Input
+                      placeholder="Add custom color (e.g. Forest Camo)"
+                      value={customColorInput}
+                      onChange={(e) => setCustomColorInput(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") {
+                          e.preventDefault();
+                          addCustomColorVariant();
+                        }
+                      }}
+                    />
+                    <Button type="button" variant="outline" onClick={addCustomColorVariant}>
+                      Add
+                    </Button>
+                  </div>
+
+                  {colorVariants.length > 0 && (
+                    <div className="space-y-2 pt-2 border-t border-purple-200/70">
+                      <p className="text-xs font-semibold text-purple-900 dark:text-purple-200">
+                        {colorVariants.length} Color Variant(s) Will Be Created:
+                      </p>
+                      <div className="space-y-2">
+                        {colorVariants.map((v, idx) => (
+                          <div
+                            key={v.color}
+                            className="grid grid-cols-1 sm:grid-cols-5 gap-2 items-center bg-white dark:bg-gray-900 p-2.5 rounded-md border text-xs"
+                          >
+                            <div className="flex items-center gap-2 font-semibold">
+                              <span
+                                className="w-3.5 h-3.5 rounded-full border border-black/20 shrink-0"
+                                style={{ backgroundColor: v.hex || "#9CA3AF" }}
+                              />
+                              <span className="truncate">{v.color}</span>
+                            </div>
+                            <Input
+                              placeholder="SKU / Fishbowl Part #"
+                              value={v.sku}
+                              onChange={(e) => updateColorVariantField(idx, "sku", e.target.value)}
+                              className="h-8 text-xs"
+                            />
+                            <Input
+                              type="number"
+                              min="0"
+                              placeholder="Stock"
+                              value={v.stock}
+                              onChange={(e) => updateColorVariantField(idx, "stock", e.target.value)}
+                              className="h-8 text-xs"
+                            />
+                            <Input
+                              type="number"
+                              min="0"
+                              step="0.01"
+                              placeholder="Price ($)"
+                              value={v.regularPrice}
+                              onChange={(e) => updateColorVariantField(idx, "regularPrice", e.target.value)}
+                              className="h-8 text-xs"
+                            />
+                            <div className="flex items-center justify-between gap-2">
+                              <label className="flex items-center gap-1.5 cursor-pointer text-[11px]">
+                                <input
+                                  type="checkbox"
+                                  checked={Boolean(v.mtoAlways)}
+                                  onChange={(e) => updateColorVariantField(idx, "mtoAlways", e.target.checked)}
+                                  className="h-3.5 w-3.5 accent-orange-500"
+                                />
+                                Always MTO
+                              </label>
+                              <button
+                                type="button"
+                                onClick={() => setColorVariants((prev) => prev.filter((_, i) => i !== idx))}
+                                className="text-red-500 hover:text-red-700 p-1"
+                                title="Remove color"
+                              >
+                                <X className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
                     </div>
                   )}
                 </div>

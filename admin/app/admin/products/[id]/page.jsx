@@ -132,13 +132,14 @@ export default function ProductDetails() {
         "widthIn",
         "heightIn",
         "moqDiscountPercent",
+        "mtoPrice",
       ].includes(field)
     ) {
       processedValue = value === "" ? null : parseFloat(value);
       if (isNaN(processedValue)) processedValue = null;
     }
     // Integer fields
-    else if (["stock", "brandId", "modelId", "typeId", "moqQuantity", "maxLogos"].includes(field)) {
+    else if (["stock", "brandId", "modelId", "typeId", "moqQuantity", "maxLogos", "mtoThreshold", "mtoLeadTimeWeeks", "mtoMoqQuantity"].includes(field)) {
       processedValue = value === "" ? null : parseInt(value, 10);
       if (isNaN(processedValue)) processedValue = null;
 
@@ -148,7 +149,7 @@ export default function ProductDetails() {
       }
     }
     // Boolean fields
-    else if (field === "moqEnabled" || field === "logoEligible") {
+    else if (["moqEnabled", "logoEligible", "mtoEnabled", "mtoAlways"].includes(field)) {
       processedValue = Boolean(value);
     }
     // All other fields → string
@@ -209,6 +210,12 @@ export default function ProductDetails() {
         "moqQuantity",
         "moqDiscountPercent",
         "moqPricingMode",
+        "mtoEnabled",
+        "mtoAlways",
+        "mtoThreshold",
+        "mtoLeadTimeWeeks",
+        "mtoMoqQuantity",
+        "mtoPrice",
         "logoEligible",
         "maxLogos",
         "color",
@@ -615,6 +622,99 @@ export default function ProductDetails() {
                   onChange={(e) => handleFieldChange("maxLogos", e.target.value)}
                   disabled={isSubmitting}
                 />
+              </div>
+            )}
+          </div>
+
+          {/* Made to Order (MTO) Settings */}
+          <div className="md:col-span-2 rounded-lg border border-orange-200 bg-orange-50/50 dark:bg-orange-950/20 dark:border-orange-800/40 p-4 space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div>
+                <h4 className="text-sm font-semibold text-foreground">
+                  Made to Order (MTO) &amp; Inventory Threshold
+                </h4>
+                <p className="text-xs text-muted-foreground">
+                  Toggle MTO symbol/fallback, set Always-MTO (qty 1–5 disabled), adjust per-product stock threshold, lead time, and custom MTO price.
+                </p>
+              </div>
+              <div className="flex items-center gap-4 shrink-0">
+                <label className="flex items-center gap-2 text-sm font-medium cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(editedProduct.mtoEnabled || editedProduct.mtoAlways)}
+                    onChange={(e) => handleFieldChange("mtoEnabled", e.target.checked)}
+                    disabled={isSubmitting}
+                    className="h-4 w-4 rounded border-gray-300 accent-orange-500 cursor-pointer"
+                  />
+                  Enable MTO
+                </label>
+                <label className="flex items-center gap-2 text-sm font-medium cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(editedProduct.mtoAlways)}
+                    onChange={(e) => {
+                      handleFieldChange("mtoAlways", e.target.checked);
+                      if (e.target.checked) handleFieldChange("mtoEnabled", true);
+                    }}
+                    disabled={isSubmitting}
+                    className="h-4 w-4 rounded border-gray-300 accent-red-600 cursor-pointer"
+                  />
+                  Always MTO (Qty 1–5 Off)
+                </label>
+              </div>
+            </div>
+
+            {Boolean(editedProduct.mtoEnabled || editedProduct.mtoAlways) && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4 pt-2 border-t border-orange-200/70 dark:border-orange-800/40">
+                <div>
+                  <Label htmlFor="mtoThreshold">MTO Stock Threshold</Label>
+                  <Input
+                    id="mtoThreshold"
+                    type="number"
+                    min="0"
+                    step="1"
+                    value={editedProduct.mtoThreshold ?? 0}
+                    onChange={(e) => handleFieldChange("mtoThreshold", e.target.value)}
+                    disabled={isSubmitting}
+                  />
+                </div>
+                <div>
+                  <Label htmlFor="mtoMoqQuantity">MTO Minimum Qty</Label>
+                  <Input
+                    id="mtoMoqQuantity"
+                    type="number"
+                    min="2"
+                    step="1"
+                    value={editedProduct.mtoMoqQuantity ?? 6}
+                    onChange={(e) => handleFieldChange("mtoMoqQuantity", e.target.value)}
+                    disabled={isSubmitting}
+                  />
+                </div>
+                <div>
+                  <Label htmlFor="mtoLeadTimeWeeks">Lead Time (Weeks)</Label>
+                  <Input
+                    id="mtoLeadTimeWeeks"
+                    type="number"
+                    min="1"
+                    step="1"
+                    value={editedProduct.mtoLeadTimeWeeks ?? 4}
+                    onChange={(e) => handleFieldChange("mtoLeadTimeWeeks", e.target.value)}
+                    disabled={isSubmitting}
+                  />
+                </div>
+                <div>
+                  <Label htmlFor="mtoPrice">Custom MTO Price ($)</Label>
+                  <Input
+                    id="mtoPrice"
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    placeholder="Optional"
+                    value={editedProduct.mtoPrice ?? ""}
+                    onChange={(e) => handleFieldChange("mtoPrice", e.target.value)}
+                    disabled={isSubmitting}
+                  />
+                </div>
               </div>
             )}
           </div>

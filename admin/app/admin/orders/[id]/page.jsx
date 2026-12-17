@@ -156,7 +156,23 @@ export default function OrderDetails() {
             <TableBody>
               {order.items.map((item) => (
                 <TableRow key={item.id}>
-                  <TableCell>{item.product.name}</TableCell>
+                  <TableCell>
+                    <div>
+                      <span>{item.product.name}</span>
+                      {item.product.color && (
+                        <span className="ml-1.5 text-xs text-muted-foreground">
+                          ({item.product.color})
+                        </span>
+                      )}
+                      {item.isMto && (
+                        <div className="mt-1">
+                          <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-900 border border-amber-300">
+                            MADE TO ORDER • {item.mtoLeadTimeWeeks || 4}-Week Lead Time
+                          </span>
+                        </div>
+                      )}
+                    </div>
+                  </TableCell>
                   <TableCell>
                     {item.product.brand?.name || "-"} / {item.product.model?.name || "-"}
                   </TableCell>

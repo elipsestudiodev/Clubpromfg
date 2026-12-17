@@ -845,6 +845,11 @@ export default function Profile() {
                                             Qty: <span className="font-medium text-gray-700">{item.quantity}</span>
                                             {prod?.sku && ` • SKU: ${prod.sku}`}
                                           </p>
+                                          {item.isMto && (
+                                            <span className="inline-flex items-center mt-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-900 border border-amber-300">
+                                              Made to Order (MTO) • {item.mtoLeadTimeWeeks || 4}-Week Lead Time
+                                            </span>
+                                          )}
                                           {item.logos && item.logos.length > 0 && (
                                             <div className="flex flex-wrap gap-1.5 mt-1.5">
                                               {item.logos.map((logo) => {

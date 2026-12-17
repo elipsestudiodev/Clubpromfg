@@ -8,6 +8,7 @@ import {
 import { BASE_API } from '../utils/api';
 import {
   getMoqConfig,
+  evaluateMtoStatus,
   getSingleUnitPrice,
   getNextAllowedQty,
   getPrevAllowedQty,
@@ -15,6 +16,7 @@ import {
   isSingleUnitSurchargeActive,
   getMoqBadgeText,
 } from '../utils/moq';
+import MadeToOrderBanner from '../components/common/MadeToOrderBadge';
 
 const CheckoutPage = () => {
   const navigate = useNavigate();
@@ -527,6 +529,7 @@ const CheckoutPage = () => {
                     const price     = getPriceAsNumber(item.price);
                     const itemTotal = price * item.quantity;
                     const { enabled: moqEnabled, moqQty, discountPercent, pricingMode } = getMoqConfig(item);
+                    const mtoStatus = evaluateMtoStatus(item, item.quantity);
                     const moqDiscounted = isMoqDiscountActive(item, item.quantity);
                     const singleSurcharge = isSingleUnitSurchargeActive(item, item.quantity);
                     const singleUnitPrice = getSingleUnitPrice(item);
@@ -585,6 +588,7 @@ const CheckoutPage = () => {
                                 : `MOQ: 1 pc or ${moqQty}+ pcs (${discountPercent}% off, per color only)`}
                             </p>
                           )}
+                          <MadeToOrderBanner mtoStatus={mtoStatus} qty={item.quantity} compact />
                         </div>
                         {/* Price + Remove */}
                         <div className="flex flex-col items-end justify-between min-w-[90px]">

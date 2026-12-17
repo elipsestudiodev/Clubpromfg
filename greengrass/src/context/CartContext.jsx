@@ -23,7 +23,7 @@ export const CartProvider = ({ children }) => {
   // Auto-enrich older cart items missing MOQ metadata from backend
   useEffect(() => {
     carts.forEach(async (item) => {
-      if ((item.moqEnabled === undefined || item.moqPricingMode === undefined || item.logoEligible === undefined) && item.id) {
+      if ((item.moqEnabled === undefined || item.moqPricingMode === undefined || item.logoEligible === undefined || item.mtoEnabled === undefined) && item.id) {
         try {
           const res = await fetch(`${BASE_URL}/product/${item.id}`);
           if (res.ok) {
@@ -45,6 +45,14 @@ export const CartProvider = ({ children }) => {
                     moqPricingMode: data.moqPricingMode || "DISCOUNT",
                     logoEligible: Boolean(data.logoEligible),
                     maxLogos: Math.max(1, Number(data.maxLogos || 1)),
+                    stock: Number(data.stock ?? i.stock ?? 0),
+                    color: data.color || i.color || null,
+                    mtoEnabled: Boolean(data.mtoEnabled || data.mtoAlways),
+                    mtoAlways: Boolean(data.mtoAlways),
+                    mtoThreshold: Number(data.mtoThreshold ?? 0),
+                    mtoLeadTimeWeeks: Number(data.mtoLeadTimeWeeks ?? 4),
+                    mtoMoqQuantity: Number(data.mtoMoqQuantity ?? 6),
+                    mtoPrice: data.mtoPrice !== null && data.mtoPrice !== undefined ? Number(data.mtoPrice) : null,
                   };
                   const validQty = normalizeAllowedQty(i.qty || 1, enriched, "up");
                   return {
@@ -80,6 +88,14 @@ export const CartProvider = ({ children }) => {
           moqPricingMode: item.moqPricingMode || "DISCOUNT",
           logoEligible: Boolean(item.logoEligible),
           maxLogos: Math.max(1, Number(item.maxLogos || 1)),
+          stock: Number(item.stock ?? 0),
+          color: item.color || null,
+          mtoEnabled: Boolean(item.mtoEnabled || item.mtoAlways),
+          mtoAlways: Boolean(item.mtoAlways),
+          mtoThreshold: Number(item.mtoThreshold ?? 0),
+          mtoLeadTimeWeeks: Number(item.mtoLeadTimeWeeks ?? 4),
+          mtoMoqQuantity: Number(item.mtoMoqQuantity ?? 6),
+          mtoPrice: item.mtoPrice !== null && item.mtoPrice !== undefined ? Number(item.mtoPrice) : null,
           selectedLogos: Array.isArray(item.selectedLogos) ? item.selectedLogos : [],
         };
         const index = updated.findIndex((i) => i.id === item.id);

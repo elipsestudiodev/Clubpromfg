@@ -490,6 +490,8 @@ class FishbowlService {
           price,
           locationGroup: targetLocationGroup,
           logos: Array.isArray(item.logos) ? item.logos : [],
+          isMto: Boolean(item.isMto),
+          mtoLeadTimeWeeks: item.isMto ? (item.mtoLeadTimeWeeks || 4) : null,
         });
       }
 
@@ -532,11 +534,18 @@ class FishbowlService {
           logoSummaryParts.length > 0
             ? ` | Custom Logos: ${clean(logoSummaryParts.join('; '))}`
             : '';
+        const mtoSummaryParts = locItems
+          .filter((r) => r.isMto)
+          .map((r) => `${r.partNumber} x${r.qty} (${r.mtoLeadTimeWeeks || 4}-Wk Lead Time)`);
+        const mtoNoteSuffix =
+          mtoSummaryParts.length > 0
+            ? ` | MTO (Made to Order): ${clean(mtoSummaryParts.join('; '))}`
+            : '';
         const soNote = (
           isDR
             ? 'Paid via Credit Card (Website - DR Warehouse)'
             : 'Paid via Credit Card (Website)'
-        ) + logoNoteSuffix;
+        ) + mtoNoteSuffix + logoNoteSuffix;
 
         const rows = [];
         // 1. Order Header Row (Flag: "SO")
