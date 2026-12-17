@@ -102,8 +102,11 @@ export const ContactDrawer: React.FC<ContactDrawerProps> = ({
 
       {/* Slide-In Side Drawer */}
       <aside
-        className={`fixed top-0 right-0 h-full w-full max-w-[420px] sm:max-w-[450px] bg-white text-[#111418] z-50 shadow-[-10px_0_30px_rgba(0,0,0,0.15)] flex flex-col border-l border-[#e5e7eb] transform transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] ${isOpen ? 'translate-x-0' : 'translate-x-full'
-          }`}
+        className={`fixed top-0 right-0 h-full w-full max-w-[420px] sm:max-w-[450px] bg-white text-[#111418] z-50 flex flex-col border-l border-[#e5e7eb] transform transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] ${
+          isOpen
+            ? 'translate-x-0 shadow-[-10px_0_30px_rgba(0,0,0,0.15)]'
+            : 'translate-x-full shadow-none pointer-events-none'
+        }`}
         role="dialog"
         aria-modal="true"
         aria-label="Contact Us"

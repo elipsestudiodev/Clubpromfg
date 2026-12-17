@@ -74,25 +74,8 @@ export const ExperienceLoadingScreen: React.FC<ExperienceLoadingScreenProps> = (
         </div>
       </div>
 
-      {/* 2. Clean Studio White Canvas with Subtle Cool-Gray Architectural Corner Accents */}
-      <div className="relative flex-1 min-h-0 w-full flex flex-col items-center justify-center overflow-hidden">
-        <div
-          className="pointer-events-none absolute -top-[18%] -right-[12%] w-[42vw] max-w-[520px] aspect-square rounded-full opacity-80"
-          style={{
-            background:
-              'radial-gradient(circle at 65% 35%, rgba(235, 237, 241, 0.85) 0%, rgba(244, 245, 247, 0.35) 52%, rgba(255, 255, 255, 0) 74%)',
-          }}
-          aria-hidden="true"
-        />
-        <div
-          className="pointer-events-none absolute -bottom-[20%] -right-[10%] w-[44vw] max-w-[560px] aspect-square rounded-full opacity-85"
-          style={{
-            background:
-              'radial-gradient(circle at 68% 68%, rgba(233, 235, 240, 0.9) 0%, rgba(244, 245, 247, 0.4) 50%, rgba(255, 255, 255, 0) 74%)',
-          }}
-          aria-hidden="true"
-        />
-
+      {/* 2. Clean Pure White Studio Canvas */}
+      <div className="relative flex-1 min-h-0 w-full flex flex-col items-center justify-center overflow-hidden bg-white">
         {/* 3. Main Centered Radial Circle + Sequential Pop-Up Cards Stage OR Stream Error State */}
         <div className="relative z-10 w-full max-w-[1160px] mx-auto px-3 sm:px-6 py-2 flex flex-col items-center justify-center">
           {error ? (

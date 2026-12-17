@@ -86,7 +86,7 @@ function App() {
           <div
             className={
               isCustomizerRoute
-                ? 'relative z-10 flex-1 min-h-0 h-full w-full flex flex-col'
+                ? 'relative flex-1 min-h-0 h-full w-full flex flex-col'
                 : 'absolute inset-0 z-0 opacity-0 invisible pointer-events-none flex flex-col'
             }
             aria-hidden={!isCustomizerRoute}
