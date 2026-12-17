@@ -255,7 +255,7 @@ export default function ConfiguratorIframe({ configuratorSlug, brandName }) {
       )}
 
       {/* Single Dynamic 3D Configurator Iframe */}
-      <div className="relative z-0 w-full rounded-2xl overflow-hidden border border-gray-200 shadow-[0_12px_32px_rgba(0,0,0,0.12)] bg-white">
+      <div className="relative z-0 w-full rounded-2xl overflow-hidden border border-gray-200 bg-white">
         {!iframeLoaded && (
           <div className="absolute inset-0 z-10 flex flex-col items-center justify-center bg-white/90 backdrop-blur-xs">
             <Loader2 className="w-10 h-10 animate-spin text-[#f9c821] mb-3" />
