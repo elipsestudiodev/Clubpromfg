@@ -1,0 +1,219 @@
+{
+  "brand": {
+    "id": "umax",
+    "name": "Umax",
+    "modelName": "Yamaha Umax",
+    "tagline": "Yamaha Umax Utility Edition",
+    "basePrice": 11650,
+    "cartImage": "cart5.webp",
+    "altText": "Yamaha Umax Golf Cart"
+  },
+  "pricing": {
+    "basePrice": 11650,
+    "currency": "USD",
+    "currencySymbol": "$",
+    "shippingNote": "Shipping & tax calculated at checkout"
+  },
+  "colors": [
+    {
+      "id": "Umax_Moonstone",
+      "name": "Moonstone",
+      "hex": "#949DA4",
+      "price": 0,
+      "finish": "metallic",
+      "cartTintFilter": "brightness(1.05) contrast(0.98)"
+    },
+    {
+      "id": "Umax_Bluestone",
+      "name": "Bluestone",
+      "hex": "#3D5871",
+      "price": 150,
+      "finish": "metallic",
+      "cartTintFilter": "hue-rotate(200deg) saturate(1.15) brightness(0.95)"
+    },
+    {
+      "id": "Umax_Carbon",
+      "name": "Carbon",
+      "hex": "#23262A",
+      "price": 150,
+      "finish": "metallic",
+      "cartTintFilter": "brightness(0.9) contrast(1.1)"
+    },
+    {
+      "id": "Umax_PearlWhite",
+      "name": "Pearl White",
+      "hex": "#F0F2F5",
+      "price": 0,
+      "finish": "pearl",
+      "cartTintFilter": "brightness(1.18) contrast(0.95)"
+    },
+    {
+      "id": "Umax_LeafGreen",
+      "name": "Leaf Green",
+      "hex": "#264834",
+      "price": 200,
+      "finish": "metallic",
+      "cartTintFilter": "hue-rotate(115deg) saturate(1.2) brightness(0.9)"
+    },
+    {
+      "id": "Umax_Glacier",
+      "name": "Glacier",
+      "hex": "#A8C0CF",
+      "price": 200,
+      "finish": "metallic",
+      "cartTintFilter": "hue-rotate(190deg) saturate(0.9) brightness(1.1)"
+    },
+    {
+      "id": "Umax_Sunstone",
+      "name": "Sunstone",
+      "hex": "#B8925A",
+      "price": 250,
+      "finish": "metallic",
+      "cartTintFilter": "sepia(0.55) hue-rotate(25deg) brightness(1.05)"
+    }
+  ],
+  "enclosures": [
+    {
+      "id": "Umax_Hoodie",
+      "name": "Umax Hoodie Enclosure",
+      "brandTag": "UMAX",
+      "sides": "3 Sided",
+      "price": 395,
+      "msrp": 450,
+      "imageKey": "yamaha_enclosure",
+      "description": "Specifically designed for Yamaha Umax models. Patented extrusion system on front windshield ensures a tight and proper fit. Jam Cleat bungee hooks provide a snug fit to cart bottom. Cover disappears into Storage Boot when rolled up. Clear back panel provides weather protection while allowing access to rear cargo area. Made with Marine grade fabric and zippers for durability.",
+      "features": [
+        "Specifically designed for Yamaha Umax models",
+        "Patented extrusion system on front windshield ensures a tight and proper fit",
+        "“Jam Cleat” bungee hooks provide a snug fit to cart bottom",
+        "Cover disappears into “Storage Boot” when rolled up",
+        "Clear back panel provides weather protection while allowing rear access",
+        "Made with Marine grade fabric and zippers for durability",
+        "Available in Beige, Black and Forest Green (Custom colors available, contact us for more info)"
+      ],
+      "salesSheetUrl": "https://clubpro.com/wp-content/uploads/club_pro_3_side_yamaha_drive_121818.pdf"
+    }
+  ],
+  "seats": [
+    {
+      "id": "camel-tan",
+      "name": "Quilted Camel Tan",
+      "colorName": "Camel Tan",
+      "displayName": "Tan Seats",
+      "swatchHex": "#C29363",
+      "price": 0
+    },
+    {
+      "id": "onyx-black",
+      "name": "Jet Black Perforated",
+      "colorName": "Jet Black",
+      "displayName": "Black Seats",
+      "swatchHex": "#1C1C1E",
+      "price": 150
+    },
+    {
+      "id": "diamond-charcoal",
+      "name": "Diamond Stitch Charcoal",
+      "colorName": "Charcoal",
+      "displayName": "Charcoal Seats",
+      "swatchHex": "#3A3D42",
+      "price": 220
+    },
+    {
+      "id": "crimson-black",
+      "name": "Two-Tone Crimson & Black",
+      "colorName": "Crimson / Black",
+      "displayName": "Crimson Seats",
+      "swatchHex": "#731F24",
+      "price": 280
+    }
+  ],
+  "wheels": [
+    {
+      "id": "standard",
+      "name": "Standard Wheels",
+      "displayName": "Standard Wheels",
+      "wheelName": "Standard",
+      "size": "14\"",
+      "price": 0,
+      "swatchHex": "#1A1A1A"
+    },
+    {
+      "id": "x-comp-xt",
+      "name": "X Comp Golf X/T Golf Cart Tires",
+      "displayName": "X Comp Golf X/T",
+      "wheelName": "XComp_XT",
+      "size": "14\"",
+      "price": 70,
+      "swatchHex": "#2D3035"
+    },
+    {
+      "id": "x-comp-at",
+      "name": "X Comp Golf A/T Golf Cart Tires",
+      "displayName": "X Comp Golf A/T",
+      "wheelName": "XComp_AT",
+      "size": "14\"",
+      "price": 85,
+      "swatchHex": "#3A3D42"
+    },
+    {
+      "id": "x-comp-ht",
+      "name": "X Comp Golf H/T Golf Cart Tires",
+      "displayName": "X Comp Golf H/T",
+      "wheelName": "XComp_HT",
+      "size": "14\"",
+      "price": 77,
+      "swatchHex": "#4A4D52"
+    },
+    {
+      "id": "gladiator-ap",
+      "name": "Gladiator Golf A/P Golf Cart Tires",
+      "displayName": "Gladiator Golf A/P",
+      "wheelName": "Gladiator_AP",
+      "size": "14\"",
+      "price": 58,
+      "swatchHex": "#23262A"
+    }
+  ],
+  "accessories": [
+    {
+      "id": "rear-seat",
+      "name": "Rear Seat + Grab Rails",
+      "price": 450,
+      "description": "Heavy-duty fold-down rear flip seat with safety grab bar"
+    },
+    {
+      "id": "soundbar",
+      "name": "Bluetooth Marine Soundbar",
+      "price": 350,
+      "description": "High-output waterproof Bluetooth soundbar with RGB illumination"
+    },
+    {
+      "id": "underglow",
+      "name": "RGB Multi-Color Underglow LED",
+      "price": 180,
+      "description": "Smartphone app-controlled chassis underglow lighting system"
+    },
+    {
+      "id": "windshield",
+      "name": "Tinted Foldable Split Windshield",
+      "price": 150,
+      "description": "Impact-resistant UV-tinted split folding windshield"
+    },
+    {
+      "id": "mirrors",
+      "name": "Side Mirrors with LED Indicators",
+      "price": 120,
+      "description": "Adjustable breakaway side view mirrors with integrated LED blinkers"
+    }
+  ],
+  "defaults": {
+    "colorId": "Umax_PearlWhite",
+    "enclosureId": null,
+    "enclosureColorId": "_Beige",
+    "seatId": "camel-tan",
+    "wheelId": "standard",
+    "accessoryIds": [],
+    "environment": "studio"
+  }
+}

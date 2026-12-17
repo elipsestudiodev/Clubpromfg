@@ -1,0 +1,270 @@
+{
+  "brand": {
+    "id": "club-car",
+    "name": "ClubCar",
+    "modelName": "Onward 4-Passenger / Tempo",
+    "tagline": "Club Car Onward Special Edition",
+    "basePrice": 11150,
+    "cartImage": "cart1.webp",
+    "altText": "Club Car Golf Cart in Gloss Black"
+  },
+  "pricing": {
+    "basePrice": 11150,
+    "currency": "USD",
+    "currencySymbol": "$",
+    "shippingNote": "Shipping & tax calculated at checkout"
+  },
+  "colors": [
+    {
+      "id": "ClubCar_MatteBlueOnyx",
+      "name": "Matte Blue Onyx",
+      "hex": "#1E3048",
+      "price": 0,
+      "finish": "matte",
+      "cartTintFilter": "hue-rotate(205deg) saturate(1.15) brightness(0.92)"
+    },
+    {
+      "id": "ClubCar_MatteGlacierWhite",
+      "name": "Matte Glacier White",
+      "hex": "#F4F6F9",
+      "price": 0,
+      "finish": "matte",
+      "cartTintFilter": "brightness(1.22) contrast(0.95)"
+    },
+    {
+      "id": "ClubCar_MatteGraphite",
+      "name": "Matte Graphite",
+      "hex": "#3E4348",
+      "price": 150,
+      "finish": "matte",
+      "cartTintFilter": "brightness(1.02) contrast(1.08)"
+    },
+    {
+      "id": "ClubCar_MetallicBlack",
+      "name": "Metallic Black",
+      "hex": "#121316",
+      "price": 0,
+      "finish": "metallic",
+      "cartTintFilter": "none"
+    },
+    {
+      "id": "ClubCar_MetallicCandyAppleRed",
+      "name": "Metallic Candy Apple Red",
+      "hex": "#A6192E",
+      "price": 200,
+      "finish": "metallic",
+      "cartTintFilter": "hue-rotate(345deg) saturate(1.4) brightness(0.95)"
+    },
+    {
+      "id": "ClubCar_MetallicCashmere",
+      "name": "Metallic Cashmere",
+      "hex": "#D1C4B2",
+      "price": 150,
+      "finish": "metallic",
+      "cartTintFilter": "sepia(0.4) brightness(1.1) contrast(0.95)"
+    },
+    {
+      "id": "ClubCar_MetallicGreen",
+      "name": "Metallic Green",
+      "hex": "#1E3F29",
+      "price": 200,
+      "finish": "metallic",
+      "cartTintFilter": "hue-rotate(120deg) saturate(1.2) brightness(0.9)"
+    },
+    {
+      "id": "ClubCar_MetallicMidnightSilver",
+      "name": "Metallic Midnight Silver",
+      "hex": "#586069",
+      "price": 180,
+      "finish": "metallic",
+      "cartTintFilter": "brightness(1.1) contrast(1.02)"
+    }
+  ],
+  "enclosures": [
+    {
+      "id": "ClubCar_Precedent_Rail_Enclosure",
+      "name": "Club Car Precedent Rail Enclosure",
+      "brandTag": "CLUB CAR",
+      "sides": "3 Sided",
+      "price": 359,
+      "msrp": 399,
+      "imageKey": "clubcar_enclosure",
+      "description": "Side rails attach using factory mounting locations. Plastic rails, no corrosion. Easier to work with vs aluminum. Marine grade fabric and zippers for durability. Jam cleat bungee hooks provide snug and easy install. Side panels roll up into Zipper Storage Valance. Compatible with Club Pro Cabana. Easy Up Door feature allows quick and precise storage of side panels. Patented windshield extrusion system provides a tight seal on the sides of the windshield. Fits Precedent, Onward and Tempo models.",
+      "features": [
+        "Side rails attach using factory mounting locations",
+        "Plastic rails, no corrosion. Easier to work with vs aluminum",
+        "Marine grade fabric and zippers for durability",
+        "Jam cleat bungee hooks provide snug and easy install",
+        "Side panels roll up into Zipper Storage Valance",
+        "Compatible with Club Pro Cabana",
+        "Easy Up Door feature allows quick and precise storage of side panels",
+        "Patented windshield extrusion system provides a tight seal on the sides of the windshield",
+        "Fits Precedent, Onward and Tempo models"
+      ]
+    },
+    {
+      "id": "ClubCar_Precedent_3Sided_Enclosure",
+      "name": "3-Sided Precedent Enclosure",
+      "brandTag": "CLUB CAR",
+      "sides": "3 Sided",
+      "price": 359,
+      "msrp": 399,
+      "imageKey": "clubcar_enclosure",
+      "description": "This 3-sided enclosure provides all-weather protection for your Club Car Precedent, Onward, or Tempo golf cart. It features marine-grade fabric, a patented windshield extrusion system for a tight seal, and jam cleat bungee hooks for easy installation. The side panels roll up into a Zipper Storage Valance and are compatible with the Club Pro Cabana.",
+      "features": [
+        "Side rails attach using factory mounting locations",
+        "Plastic rails, no corrosion. Easier to work with vs aluminum",
+        "Marine grade fabric and zippers for durability",
+        "Jam cleat bungee hooks provide snug and easy install",
+        "Side panels roll up into Zipper Storage Valance",
+        "Compatible with Club Pro Cabana",
+        "Easy Up Door feature allows quick and precise storage of side panels",
+        "Patented windshield extrusion system provides a tight seal on the sides of the windshield",
+        "Fits Precedent, Onward and Tempo models"
+      ]
+    },
+    {
+      "id": "ClubCar_3x4_Precedent_Enclosure",
+      "name": "3 x 4 Precedent Enclosure",
+      "brandTag": "CLUB CAR",
+      "sides": "3 Sided",
+      "price": 279,
+      "msrp": 309,
+      "imageKey": "clubcar_enclosure",
+      "description": "This 3-sided enclosure provides all-weather protection for your Club Car Precedent, Onward, or Tempo golf cart. It features marine-grade fabric, a patented windshield extrusion system for a tight seal, and jam cleat bungee hooks for easy installation. The side panels roll up into a Zipper Storage Valance and are compatible with the Club Pro Cabana.",
+      "features": [
+        "Side rails attach using factory mounting locations",
+        "Plastic rails, no corrosion. Easier to work with vs aluminum",
+        "Marine grade fabric and zippers for durability",
+        "Jam cleat bungee hooks provide snug and easy install",
+        "Side panels roll up into Zipper Storage Valance",
+        "Compatible with Club Pro Cabana",
+        "Easy Up Door feature allows quick and precise storage of side panels",
+        "Patented windshield extrusion system provides a tight seal on the sides of the windshield",
+        "Fits Precedent, Onward and Tempo models"
+      ]
+    }
+  ],
+  "seats": [
+    {
+      "id": "camel-tan",
+      "name": "Quilted Camel Tan",
+      "colorName": "Camel Tan",
+      "displayName": "Tan Seats",
+      "swatchHex": "#C29363",
+      "price": 0
+    },
+    {
+      "id": "onyx-black",
+      "name": "Jet Black Perforated",
+      "colorName": "Jet Black",
+      "displayName": "Black Seats",
+      "swatchHex": "#1C1C1E",
+      "price": 150
+    },
+    {
+      "id": "diamond-charcoal",
+      "name": "Diamond Stitch Charcoal",
+      "colorName": "Charcoal",
+      "displayName": "Charcoal Seats",
+      "swatchHex": "#3A3D42",
+      "price": 220
+    },
+    {
+      "id": "crimson-black",
+      "name": "Two-Tone Crimson & Black",
+      "colorName": "Crimson / Black",
+      "displayName": "Crimson Seats",
+      "swatchHex": "#731F24",
+      "price": 280
+    }
+  ],
+  "wheels": [
+    {
+      "id": "standard",
+      "name": "Standard Wheels",
+      "displayName": "Standard Wheels",
+      "wheelName": "Standard",
+      "size": "14\"",
+      "price": 0,
+      "swatchHex": "#1A1A1A"
+    },
+    {
+      "id": "x-comp-xt",
+      "name": "X Comp Golf X/T Golf Cart Tires",
+      "displayName": "X Comp Golf X/T",
+      "wheelName": "XComp_XT",
+      "size": "14\"",
+      "price": 70,
+      "swatchHex": "#2D3035"
+    },
+    {
+      "id": "x-comp-at",
+      "name": "X Comp Golf A/T Golf Cart Tires",
+      "displayName": "X Comp Golf A/T",
+      "wheelName": "XComp_AT",
+      "size": "14\"",
+      "price": 85,
+      "swatchHex": "#3A3D42"
+    },
+    {
+      "id": "x-comp-ht",
+      "name": "X Comp Golf H/T Golf Cart Tires",
+      "displayName": "X Comp Golf H/T",
+      "wheelName": "XComp_HT",
+      "size": "14\"",
+      "price": 77,
+      "swatchHex": "#4A4D52"
+    },
+    {
+      "id": "gladiator-ap",
+      "name": "Gladiator Golf A/P Golf Cart Tires",
+      "displayName": "Gladiator Golf A/P",
+      "wheelName": "Gladiator_AP",
+      "size": "14\"",
+      "price": 58,
+      "swatchHex": "#23262A"
+    }
+  ],
+  "accessories": [
+    {
+      "id": "rear-seat",
+      "name": "Rear Seat + Grab Rails",
+      "price": 450,
+      "description": "Heavy-duty fold-down rear flip seat with safety grab bar"
+    },
+    {
+      "id": "soundbar",
+      "name": "Bluetooth Marine Soundbar",
+      "price": 350,
+      "description": "High-output waterproof Bluetooth soundbar with RGB illumination"
+    },
+    {
+      "id": "underglow",
+      "name": "RGB Multi-Color Underglow LED",
+      "price": 180,
+      "description": "Smartphone app-controlled chassis underglow lighting system"
+    },
+    {
+      "id": "windshield",
+      "name": "Tinted Foldable Split Windshield",
+      "price": 150,
+      "description": "Impact-resistant UV-tinted split folding windshield"
+    },
+    {
+      "id": "mirrors",
+      "name": "Side Mirrors with LED Indicators",
+      "price": 120,
+      "description": "Adjustable breakaway side view mirrors with integrated LED blinkers"
+    }
+  ],
+  "defaults": {
+    "colorId": "ClubCar_MetallicCashmere",
+    "enclosureId": null,
+    "enclosureColorId": "_Beige",
+    "seatId": "camel-tan",
+    "wheelId": "standard",
+    "accessoryIds": [],
+    "environment": "studio"
+  }
+}

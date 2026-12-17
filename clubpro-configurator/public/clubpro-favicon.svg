@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <rect width="64" height="64" rx="14" fill="#111418"/>
+  <rect x="4" y="4" width="56" height="56" rx="11" fill="none" stroke="#FFD000" stroke-width="3"/>
+  <text x="32" y="38" text-anchor="middle" font-family="Arial Black, sans-serif" font-weight="900" font-size="22" fill="#FFD000">CP</text>
+  <rect x="14" y="45" width="36" height="3" rx="1.5" fill="#FFD000"/>
+</svg>

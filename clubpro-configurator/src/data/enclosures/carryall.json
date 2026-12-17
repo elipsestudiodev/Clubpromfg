@@ -1,0 +1,44 @@
+[
+  {
+    "id": "Carryall_502_Hoodie_Enclosure",
+    "name": "Carryall 502 Hoodie Enclosure",
+    "brandTag": "CARRYALL",
+    "sides": "3 Sided",
+    "price": 399,
+    "msrp": 399,
+    "imageKey": "clubcar_enclosure",
+    "description": "This 4-sided enclosure provides all-weather protection for your Club Car Carryall golf cart. It features marine-grade fabric, a patented windshield extrusion system for a tight seal, and jam cleat bungee hooks for easy installation. The side panels roll up into a Zipper Storage Valance and are compatible with the Club Pro Cabana.",
+    "features": [
+      "Side rails attach using factory mounting locations",
+      "Plastic rails, no corrosion. Easier to work with vs aluminum",
+      "Marine grade fabric and zippers for durability",
+      "Jam cleat bungee hooks provide snug and easy install",
+      "Side panels roll up into Zipper Storage Valance",
+      "Compatible with Club Pro Cabana",
+      "Easy Up Door feature allows quick and precise storage of side panels",
+      "Patented windshield extrusion system provides a tight seal on the sides of the windshield",
+      "Fits Club Car Carryall models"
+    ]
+  },
+  {
+    "id": "Carryall_Hoodie_Enclosure",
+    "name": "Carryall Hoodie Enclosure",
+    "brandTag": "CARRYALL",
+    "sides": "3 Sided",
+    "price": 430,
+    "msrp": 430,
+    "imageKey": "clubcar_enclosure",
+    "description": "This 3-sided enclosure provides all-weather protection for your Club Car Carryall golf cart. It features marine-grade fabric, a patented windshield extrusion system for a tight seal, and jam cleat bungee hooks for easy installation. The side panels roll up into a Zipper Storage Valance and are compatible with the Club Pro Cabana.",
+    "features": [
+      "Side rails attach using factory mounting locations",
+      "Plastic rails, no corrosion. Easier to work with vs aluminum",
+      "Marine grade fabric and zippers for durability",
+      "Jam cleat bungee hooks provide snug and easy install",
+      "Side panels roll up into Zipper Storage Valance",
+      "Compatible with Club Pro Cabana",
+      "Easy Up Door feature allows quick and precise storage of side panels",
+      "Patented windshield extrusion system provides a tight seal on the sides of the windshield",
+      "Fits Club Car Carryall models"
+    ]
+  }
+]

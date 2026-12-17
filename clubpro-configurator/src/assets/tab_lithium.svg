@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none" stroke="#FFFFFF" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">
+  <!-- Horizontal Battery Casing -->
+  <rect x="10" y="21" width="44" height="31" rx="4" />
+  <!-- Top Battery Terminals -->
+  <path d="M18 21 V16 H25 V21" />
+  <path d="M39 21 V16 H46 V21" />
+  <!-- Center Lightning Bolt -->
+  <polygon points="34,27 26,37 32,37 30,46 38,35 32,35" fill="#FFFFFF" stroke="none" />
+</svg>

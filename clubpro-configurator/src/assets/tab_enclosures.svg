@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none" stroke="#FFFFFF" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">
+  <!-- Golf Cart Canopy Roof -->
+  <path d="M12 16 H50 L53 22 H10 Z" />
+  <!-- Front & Rear Canopy Struts + Enclosure Body -->
+  <path d="M14 22 V44 H50 V22" />
+  <!-- Zippered Side Curtain Window Panels -->
+  <rect x="19" y="26" width="11" height="11" rx="1.5" />
+  <rect x="34" y="26" width="11" height="11" rx="1.5" />
+  <!-- Wheels -->
+  <circle cx="20" cy="48" r="5" />
+  <circle cx="44" cy="48" r="5" />
+</svg>

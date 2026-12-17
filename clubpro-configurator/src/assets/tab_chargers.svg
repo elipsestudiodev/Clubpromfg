@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none" stroke="#FFFFFF" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">
+  <!-- Charger Housing & Handle -->
+  <path d="M20 16 V12 C20 10.5 21.5 9 23 9 H33 C34.5 9 36 10.5 36 12 V16" />
+  <rect x="10" y="16" width="36" height="36" rx="4" />
+  <!-- Charging Lightning Bolt Indicator -->
+  <polygon points="30,23 22,34 28,34 26,44 35,32 29,32" fill="#FFFFFF" stroke="none" />
+  <!-- Power Plug & Cord -->
+  <path d="M46 42 H52 C54.5 42 56 40 56 37 V28" />
+  <rect x="52" y="20" width="8" height="8" rx="1.5" />
+  <line x1="54" y1="15" x2="54" y2="20" />
+  <line x1="58" y1="15" x2="58" y2="20" />
+</svg>

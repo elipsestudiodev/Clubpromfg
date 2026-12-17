@@ -1,0 +1,305 @@
+{
+  "tabs": [
+    {
+      "id": "carts",
+      "label": "Carts",
+      "panelTitle": "Select Cart",
+      "iconKey": "tabCartColor",
+      "previewKey": "cartColorsPreview",
+      "disabled": false
+    },
+    {
+      "id": "cartColor",
+      "label": "Cart Colors",
+      "panelTitle": "Cart Colors",
+      "iconKey": "tabCartColor",
+      "previewKey": "cartColorsPreview",
+      "disabled": false
+    },
+    {
+      "id": "enclosure",
+      "label": "Enclosures",
+      "panelTitle": "Enclosures",
+      "iconKey": "tabEnclosures",
+      "previewKey": "enclosuresPreview",
+      "disabled": false
+    },
+    {
+      "id": "enclosureColors",
+      "label": "Enclosure Colors",
+      "panelTitle": "Enclosure Colors",
+      "iconKey": "tabEncloColor",
+      "previewKey": "enclosureColorsPreview",
+      "disabled": false
+    },
+    {
+      "id": "accessories",
+      "label": "Accessories",
+      "panelTitle": "Accessories",
+      "iconKey": "tabAudio",
+      "previewKey": "audio",
+      "disabled": false
+    }
+  ],
+  "accessories": [
+    {
+      "id": "cart-cover",
+      "name": "Cart Cover",
+      "tag": "CART COVERAGE",
+      "price": 199,
+      "msrp": 219,
+      "brands": ["all"],
+      "imageKey": "cartCover",
+      "iconKey": "Shield",
+      "disabled": false
+    },
+    {
+      "id": "tyre-cover",
+      "name": "Tyre Cover",
+      "tag": "TIRE COVERAGE",
+      "price": 69,
+      "msrp": 85,
+      "brands": ["all"],
+      "imageKey": "tireCover",
+      "iconKey": "Shield",
+      "disabled": false
+    },
+    {
+      "id": "clubcar-cabana-bag-cover",
+      "name": "Club Car Precedent Cabana Bag Cover",
+      "tag": "CLUB CAR",
+      "price": 219,
+      "msrp": 239,
+      "brands": ["clubcar", "club-car", "carryall"],
+      "productUrl": "https://cartcovers.com/product/club-car-precedent-cabana-bag-cover/",
+      "iconKey": "Umbrella",
+      "disabled": true
+    },
+    {
+      "id": "yamaha-cabana-bag-cover",
+      "name": "Yamaha Drive/Drive2 Cabana Bag Cover",
+      "tag": "YAMAHA",
+      "price": 239,
+      "msrp": 259,
+      "brands": ["yamaha", "umax"],
+      "productUrl": "https://cartcovers.com/product/yamaha-drive-drive2-cabana-bag-cover/",
+      "iconKey": "Umbrella",
+      "disabled": true
+    },
+    {
+      "id": "divot-station-yamaha",
+      "name": "Divot Station – Yamaha",
+      "tag": "YAMAHA",
+      "price": 109.99,
+      "msrp": 129.99,
+      "brands": ["yamaha", "umax"],
+      "productUrl": "https://cartcovers.com/product/divot-station/",
+      "iconKey": "Package",
+      "disabled": true
+    },
+    {
+      "id": "ranger-protector-yamaha",
+      "name": "Ranger Protector for Yamaha",
+      "tag": "YAMAHA",
+      "price": 525,
+      "msrp": 550,
+      "brands": ["yamaha", "umax"],
+      "productUrl": "https://cartcovers.com/product/ranger-protector-yamaha/",
+      "iconKey": "Shield",
+      "disabled": true
+    },
+    {
+      "id": "ranger-protector",
+      "name": "Ranger Protector",
+      "tag": "PROTECTION",
+      "price": 475,
+      "msrp": 499,
+      "brands": ["clubcar", "club-car", "carryall", "ezgo"],
+      "productUrl": "https://cartcovers.com/product/ranger-protector/",
+      "iconKey": "Shield",
+      "disabled": true
+    },
+    {
+      "id": "golf-car-cooler",
+      "name": "The Golf Car Cooler",
+      "tag": "UNIVERSAL",
+      "price": 99,
+      "msrp": 119,
+      "brands": ["all"],
+      "productUrl": "https://cartcovers.com/product/the-golf-car-cooler/",
+      "iconKey": "Snowflake",
+      "disabled": true
+    },
+    {
+      "id": "iron-maid-club-cleaner",
+      "name": "Iron Maid Club Cleaner – Universal",
+      "tag": "UNIVERSAL",
+      "price": 54.99,
+      "msrp": 64.99,
+      "brands": ["all"],
+      "productUrl": "https://cartcovers.com/product/iron-maid-club-cleaner/",
+      "iconKey": "Sparkles",
+      "disabled": true
+    },
+    {
+      "id": "quiksand-dual-bottle-kit",
+      "name": "Quiksand Dual Bottle Kit",
+      "tag": "UNIVERSAL",
+      "price": 57.99,
+      "msrp": 64.99,
+      "brands": ["all"],
+      "productUrl": "https://cartcovers.com/product/quiksand-dual-bottle-kit/",
+      "iconKey": "Droplets",
+      "disabled": true
+    },
+    {
+      "id": "quiksand-bottle",
+      "name": "Quiksand Bottle",
+      "tag": "UNIVERSAL",
+      "price": 26.99,
+      "msrp": 34.99,
+      "brands": ["all"],
+      "productUrl": "https://cartcovers.com/product/quiksand-bottle/",
+      "iconKey": "Droplets",
+      "disabled": true
+    },
+    {
+      "id": "sand-and-speed-bottle",
+      "name": "Sand and Speed Bottle",
+      "tag": "UNIVERSAL",
+      "price": 27,
+      "msrp": 35,
+      "brands": ["all"],
+      "productUrl": "https://cartcovers.com/product/sand-and-speed-bottle/",
+      "iconKey": "Droplets",
+      "disabled": true
+    },
+    {
+      "id": "jam-cleats",
+      "name": "Jam Cleats",
+      "tag": "UNIVERSAL",
+      "price": 11.99,
+      "msrp": 13.99,
+      "brands": ["all"],
+      "productUrl": "https://cartcovers.com/product/jam-cleats/",
+      "iconKey": "Wrench",
+      "disabled": true
+    }
+  ],
+  "upgradeCategories": {
+    "lithiumBatteries": {
+      "defaultSelectedId": "eco-70v",
+      "items": [
+        {
+          "id": "eco-70v",
+          "name": "Eco Battery 70.4V 105Ah LiFePO4",
+          "tag": "GEN 3 HIGH PERFORMANCE",
+          "price": 2850,
+          "imageKey": "lithiumBatteries"
+        },
+        {
+          "id": "eco-51v",
+          "name": "Eco Battery 51.2V 105Ah LiFePO4",
+          "tag": "STANDARD RANGE",
+          "price": 2450,
+          "imageKey": "lithiumBatteries"
+        }
+      ]
+    },
+    "liftKits": {
+      "defaultSelectedId": "lift-stock",
+      "items": [
+        {
+          "id": "lift-4in",
+          "name": "Heavy Duty 4\" Lift Kit",
+          "tag": "ALL-TERRAIN CLEARANCE",
+          "price": 450,
+          "imageKey": "liftKit"
+        },
+        {
+          "id": "lift-stock",
+          "name": "Standard Factory Ride Height",
+          "tag": "ORIGINAL FACTORY",
+          "price": 0,
+          "imageKey": "liftKit"
+        }
+      ]
+    },
+    "acKits": {
+      "defaultSelectedId": "ac-standard",
+      "items": [
+        {
+          "id": "ac-5kw",
+          "name": "Navitas 5kW High-Torque AC Motor",
+          "tag": "HIGH SPEED & TORQUE",
+          "price": 1250,
+          "imageKey": "acKits"
+        },
+        {
+          "id": "ac-standard",
+          "name": "Factory Standard AC Drive",
+          "tag": "STANDARD DRIVE",
+          "price": 0,
+          "imageKey": "acKits"
+        }
+      ]
+    },
+    "bodyKits": {
+      "defaultSelectedId": "body-oem",
+      "items": [
+        {
+          "id": "body-phantom",
+          "name": "Custom Phantom Aerodynamic Body Kit",
+          "tag": "SPORT AERODYNAMICS",
+          "price": 850,
+          "imageKey": "bodyKits"
+        },
+        {
+          "id": "body-oem",
+          "name": "Factory Standard OEM Body Kit",
+          "tag": "ORIGINAL BODY",
+          "price": 0,
+          "imageKey": "bodyKits"
+        }
+      ]
+    },
+    "cables": {
+      "defaultSelectedId": "cables-hd",
+      "items": [
+        {
+          "id": "cables-hd",
+          "name": "Heavy Duty 2-Gauge Battery Cables",
+          "tag": "HIGH CONDUCTIVITY",
+          "price": 185,
+          "imageKey": "cables"
+        },
+        {
+          "id": "cables-standard",
+          "name": "Factory Standard Battery Cables",
+          "tag": "STANDARD OEM",
+          "price": 0,
+          "imageKey": "cables"
+        }
+      ]
+    },
+    "chargers": {
+      "defaultSelectedId": "charger-onboard",
+      "items": [
+        {
+          "id": "charger-onboard",
+          "name": "Summit II High-Frequency On-Board Charger",
+          "tag": "SMART CHARGE",
+          "price": 380,
+          "imageKey": "chargers"
+        },
+        {
+          "id": "charger-standard",
+          "name": "Standard Rapid Portable Charger",
+          "tag": "STANDARD OEM",
+          "price": 0,
+          "imageKey": "chargers"
+        }
+      ]
+    }
+  }
+}

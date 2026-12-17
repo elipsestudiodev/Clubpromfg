@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none" stroke="#FFFFFF" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">
+  <!-- Car Roof & Windshield -->
+  <path d="M16 30 L20 16 C20.8 14 22.5 13 25 13 H39 C41.5 13 43.2 14 44 16 L48 30" />
+  <!-- Side Mirrors -->
+  <path d="M16 26 H11" />
+  <path d="M48 26 H53" />
+  <!-- Main Front Body & Bumper -->
+  <path d="M13 30 H51 C53.2 30 55 31.8 55 34 V44 C55 45.7 53.7 47 52 47 H12 C10.3 47 9 45.7 9 44 V34 C9 31.8 10.8 30 13 30 Z" />
+  <!-- Left & Right Tires -->
+  <path d="M12 47 V52 C12 53.1 12.9 54 14 54 H18 C19.1 54 20 53.1 20 52 V47" />
+  <path d="M44 47 V52 C44 53.1 44.9 54 46 54 H50 C51.1 54 52 53.1 52 52 V47" />
+  <!-- Headlights & Center Grille -->
+  <path d="M15 37 L21 39" />
+  <path d="M49 37 L43 39" />
+  <line x1="27" y1="39" x2="37" y2="39" />
+</svg>

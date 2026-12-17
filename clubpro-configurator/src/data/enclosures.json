@@ -1,0 +1,29 @@
+[
+  {
+    "id": "umax-hoodie",
+    "name": "Umax Hoodie Enclosure",
+    "brandTag": "YAMAHA UMAX",
+    "sides": "3 Sided",
+    "price": 450,
+    "imageKey": "enclosure_hoodie",
+    "description": "Premium zippered all-weather hoodie enclosure with roll-up sides"
+  },
+  {
+    "id": "3-sided",
+    "name": "3-sided Yamaha Drive2",
+    "brandTag": "YAMAHA",
+    "sides": "3 Sided",
+    "price": 399,
+    "imageKey": "enclosure_3sided",
+    "description": "Heavy-duty 600D marine polyester with optical clear windows"
+  },
+  {
+    "id": "3x4-drive",
+    "name": "3×4 Yamaha Drive / Drive2 Enclosure",
+    "brandTag": "YAMAHA",
+    "sides": "Over the Top",
+    "price": 289,
+    "imageKey": "enclosure_3x4",
+    "description": "Full cab over-the-top track enclosure system"
+  }
+]

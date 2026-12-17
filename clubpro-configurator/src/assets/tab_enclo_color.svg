@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none" stroke="#FFFFFF" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">
+  <!-- Enclosure Canopy Roof -->
+  <path d="M8 20 C8 16 12 14 18 14 L46 14 C52 14 56 16 56 20 L58 26 L6 26 Z" />
+  <!-- Enclosure Cab Frame & Side Curtain -->
+  <path d="M12 26 L12 46 L24 46" />
+  <path d="M52 26 L52 46 L40 46" />
+  <!-- Window outline on enclosure -->
+  <rect x="18" y="28" width="16" height="12" rx="2" />
+  <!-- Paint Palette & Color Swatch representing Colors -->
+  <path d="M38 42 C38 37 42 34 47 34 C52 34 56 38 56 43 C56 46 54 47 52 47 C50.5 47 50 48 50 49.5 C50 51.5 51 52 50 54 C48.5 56 43 56 40 52 C38.5 50 38 46 38 42 Z" />
+  <circle cx="43" cy="39" r="1.5" fill="#FFFFFF" stroke="none" />
+  <circle cx="49" cy="38" r="1.5" fill="#FFFFFF" stroke="none" />
+  <circle cx="44" cy="46" r="1.5" fill="#FFFFFF" stroke="none" />
+</svg>

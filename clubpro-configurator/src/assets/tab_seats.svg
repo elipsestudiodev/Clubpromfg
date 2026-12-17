@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none" stroke="#FFFFFF" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">
+  <!-- Headrest -->
+  <rect x="41" y="10" width="7" height="9" rx="3.5" />
+  <!-- Seat Backrest & Cushion Outer Profile -->
+  <path d="M40 20 L36 42 H18 C15.2 42 13 44.2 13 47 C13 49.8 15.2 52 18 52 H41 C43.5 52 45.5 50.2 46 47.7 L50 22 C50.4 20.3 49 19 47.2 19 H41.5 C40.7 19 40.1 19.4 40 20 Z" />
+  <!-- Seat Base Rail -->
+  <line x1="15" y1="56" x2="45" y2="56" />
+</svg>
