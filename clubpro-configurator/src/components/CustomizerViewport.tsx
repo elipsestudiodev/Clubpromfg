@@ -21,6 +21,9 @@ export interface CustomizerViewportProps {
   showFoldToggle?: boolean;
   isFolded?: boolean;
   onFoldToggle?: (folded: boolean) => void;
+  showCoverToggle?: boolean;
+  isCartCoverVisible?: boolean;
+  onCoverVisibilityToggle?: (covered: boolean) => void;
   selectedColor: CartColorConfig;
   selectedEnclosure: CartEnclosureConfig | null;
   isStudioLightingOn: boolean;
@@ -66,6 +69,44 @@ const EnclosureUnfoldIcon: React.FC<{ className?: string }> = ({ className = 'w-
   </svg>
 );
 
+const CoveredIcon: React.FC<{ className?: string }> = ({ className = 'w-4 h-4' }) => (
+  <svg
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="1.9"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    className={className}
+    aria-hidden="true"
+  >
+    <path d="M8.5 5H18a2 2 0 0 1 2 2v9.5H3.5v-3.2c0-1 .7-1.8 1.6-2l1.6-.4L8.5 5z" />
+    <path d="M11.5 8v6" strokeOpacity="0.65" />
+    <path d="M15.8 8v6" strokeOpacity="0.65" />
+    <path d="M5.6 16.5a2.1 2.1 0 0 0 4.2 0" />
+    <path d="M14.2 16.5a2.1 2.1 0 0 0 4.2 0" />
+  </svg>
+);
+
+const UncoveredIcon: React.FC<{ className?: string }> = ({ className = 'w-4 h-4' }) => (
+  <svg
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="1.9"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    className={className}
+    aria-hidden="true"
+  >
+    <path d="M4.8 8.8L12 5l7.2 3.8L12 12.6 4.8 8.8z" />
+    <path d="M4.8 12.6L12 16.4l7.2-3.8" />
+    <path d="M4.8 16.4L12 20.2l7.2-3.8" />
+    <path d="M19.2 8.8c1.1.6 1.1 3.2 0 3.8" />
+    <path d="M4.8 12.6c-1.1.6-1.1 3.2 0 3.8" />
+  </svg>
+);
+
 /*
 const GolfCourseMiniIcon: React.FC<{ className?: string }> = ({ className = 'w-3.5 h-3.5' }) => (
   <svg
@@ -97,6 +138,9 @@ export const CustomizerViewport: React.FC<CustomizerViewportProps> = ({
   showFoldToggle = false,
   isFolded = false,
   onFoldToggle,
+  showCoverToggle = false,
+  isCartCoverVisible = true,
+  onCoverVisibilityToggle,
   selectedColor,
   selectedEnclosure,
   isStudioLightingOn,
@@ -306,6 +350,45 @@ export const CustomizerViewport: React.FC<CustomizerViewportProps> = ({
           )}
           */}
 
+          {onCoverVisibilityToggle && showCoverToggle && (
+            <div
+              id="tour-cover-toggle-mobile"
+              role="group"
+              aria-label="Toggle Cart Cover Covered or Uncovered"
+              className="relative grid grid-cols-2 pointer-events-auto items-center h-[30px] min-w-[184px] p-1 rounded-full bg-[#111418]/92 backdrop-blur-md border border-white/12 shadow-[0_6px_20px_rgba(0,0,0,0.22)] select-none"
+            >
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute top-1 bottom-1 left-1 w-[calc(50%-4px)] rounded-full bg-[#FFD000] shadow-xs transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform"
+                style={{
+                  transform: isCartCoverVisible ? 'translateX(0%)' : 'translateX(100%)',
+                }}
+              />
+              <button
+                type="button"
+                onClick={() => onCoverVisibilityToggle(true)}
+                aria-pressed={isCartCoverVisible}
+                className={`relative z-10 h-full inline-flex items-center justify-center gap-1 px-2 text-[10px] font-semibold uppercase tracking-wider cursor-pointer transition-colors duration-200 whitespace-nowrap ${
+                  isCartCoverVisible ? 'text-[#111418]' : 'text-white/85 hover:text-white'
+                }`}
+              >
+                <CoveredIcon className="w-3 h-3 shrink-0" />
+                <span>Covered</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => onCoverVisibilityToggle(false)}
+                aria-pressed={!isCartCoverVisible}
+                className={`relative z-10 h-full inline-flex items-center justify-center gap-1 px-2 text-[10px] font-semibold uppercase tracking-wider cursor-pointer transition-colors duration-200 whitespace-nowrap ${
+                  !isCartCoverVisible ? 'text-[#111418]' : 'text-white/85 hover:text-white'
+                }`}
+              >
+                <UncoveredIcon className="w-3 h-3 shrink-0" />
+                <span>Uncovered</span>
+              </button>
+            </div>
+          )}
+
           {onFoldToggle && showFoldToggle && selectedEnclosure && (
             <div
               id="tour-fold-toggle-mobile"
@@ -346,6 +429,54 @@ export const CustomizerViewport: React.FC<CustomizerViewportProps> = ({
           )}
         </div>
       </div>
+
+      {/* Desktop Bottom-Left Covered / Uncovered Toggle (Club Pro Dark/Yellow Aesthetic) */}
+      {onCoverVisibilityToggle && showCoverToggle && (
+        <div className="hidden md:flex absolute bottom-4 left-4 lg:bottom-5 lg:left-5 z-20 pointer-events-none select-none">
+          <div
+            id="tour-cover-toggle"
+            role="group"
+            aria-label="Toggle Cart Cover Covered or Uncovered"
+            className="pointer-events-auto relative grid grid-cols-2 items-stretch w-[248px] lg:w-[268px] h-[40px] lg:h-[42px] rounded-full bg-[#111418]/92 backdrop-blur-md border border-white/15 p-1 shadow-[0_8px_24px_rgba(0,0,0,0.2)] overflow-hidden"
+          >
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute top-1 bottom-1 left-1 w-[calc(50%-4px)] rounded-full bg-[#FFD000] shadow-xs transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform"
+              style={{
+                transform: isCartCoverVisible ? 'translate3d(0%, 0, 0)' : 'translate3d(100%, 0, 0)',
+              }}
+            />
+            <button
+              type="button"
+              onClick={() => onCoverVisibilityToggle(true)}
+              aria-pressed={isCartCoverVisible}
+              title="Show Cart Covered"
+              className={`relative z-10 h-full flex items-center justify-center gap-1.5 px-3 cursor-pointer transition-colors duration-250 ${
+                isCartCoverVisible ? 'text-[#111418]' : 'text-white/80 hover:text-white'
+              }`}
+            >
+              <CoveredIcon className="w-3.5 h-3.5 shrink-0" />
+              <span className="text-[11px] font-semibold uppercase tracking-[0.07em] whitespace-nowrap">
+                Covered
+              </span>
+            </button>
+            <button
+              type="button"
+              onClick={() => onCoverVisibilityToggle(false)}
+              aria-pressed={!isCartCoverVisible}
+              title="Show Cart Uncovered"
+              className={`relative z-10 h-full flex items-center justify-center gap-1.5 px-3 cursor-pointer transition-colors duration-250 ${
+                !isCartCoverVisible ? 'text-[#111418]' : 'text-white/80 hover:text-white'
+              }`}
+            >
+              <UncoveredIcon className="w-3.5 h-3.5 shrink-0" />
+              <span className="text-[11px] font-semibold uppercase tracking-[0.07em] whitespace-nowrap">
+                Uncovered
+              </span>
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Desktop Bottom-Right Fold / Unfold Toggle (Club Pro Dark/Yellow Aesthetic) */}
       {onFoldToggle && showFoldToggle && selectedEnclosure && (

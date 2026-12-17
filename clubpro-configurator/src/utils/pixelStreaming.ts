@@ -271,6 +271,7 @@ let lastDeviceSent: 'Desktop' | 'Mobile' | null = null;
 let resizeDebounceTimer: ReturnType<typeof setTimeout> | null = null;
 const activeWheelByCart: Record<string, string> = {};
 const activeCartCoverByCart: Record<string, 'Cover' | null> = {};
+const activeUncoveredCoverByCart: Record<string, 'Uncover' | null> = {};
 const activeTireCoverByCart: Record<string, 'StandardTireCover' | 'AddonTireCover' | null> = {};
 
 /** Resets wheel, rim group, cart cover, and tire cover tracking back to defaults for the specified cart. */
@@ -279,6 +280,7 @@ export function resetRimGroupState(cartName?: string | null): void {
   const prefix = resolveCartPrefix(cartName);
   activeWheelByCart[prefix] = 'Standard';
   activeCartCoverByCart[prefix] = null;
+  activeUncoveredCoverByCart[prefix] = null;
   activeTireCoverByCart[prefix] = null;
 }
 
@@ -360,6 +362,7 @@ export function dispatchStartupSequenceNow(
   const cartPrefix = resolveCartPrefix(cartName);
   activeWheelByCart[cartPrefix] = 'Standard';
   activeCartCoverByCart[cartPrefix] = null;
+  activeUncoveredCoverByCart[cartPrefix] = null;
   activeTireCoverByCart[cartPrefix] = null;
 
   // 1. Startup postMessage
@@ -414,6 +417,7 @@ export function sendStartupSequence(
   const cartPrefix = resolveCartPrefix(cartName);
   activeWheelByCart[cartPrefix] = 'Standard';
   activeCartCoverByCart[cartPrefix] = null;
+  activeUncoveredCoverByCart[cartPrefix] = null;
   activeTireCoverByCart[cartPrefix] = null;
 
   console.log(
@@ -649,6 +653,14 @@ export function sendCoverMessage(
     return;
   }
 
+  const activeUncovered = activeUncoveredCoverByCart[cartPrefix];
+  if (activeUncovered) {
+    // Cart Cover was in Uncovered state -> turn OFF <CartPrefix>_Uncover on deselect
+    emitUIInteraction({ cart: `${cartPrefix}_Uncover` });
+    activeUncoveredCoverByCart[cartPrefix] = null;
+    return;
+  }
+
   const activeCartCover = activeCartCoverByCart[cartPrefix];
   if (activeCartCover) {
     // Toggle OFF Cart Cover
@@ -660,6 +672,39 @@ export function sendCoverMessage(
   // Toggle ON Cart Cover: unified <CartPrefix>_Cover (e.g. ClubCar_Cover)
   emitUIInteraction({ cart: `${cartPrefix}_Cover` });
   activeCartCoverByCart[cartPrefix] = 'Cover';
+}
+
+/**
+ * Toggles Cart Cover between Covered (<CartPrefix>_Cover) and Uncovered (<CartPrefix>_Uncover),
+ * turning OFF the previous mesh before turning ON the next one.
+ */
+export function sendCoverVisibilityMessage(
+  isCovered: boolean,
+  cartName?: string,
+  _wheelIdOrName?: string
+): void {
+  void _wheelIdOrName;
+  const cartPrefix = resolveCartPrefix(cartName ?? lastScheduledCart);
+
+  if (isCovered) {
+    if (activeUncoveredCoverByCart[cartPrefix]) {
+      emitUIInteraction({ cart: `${cartPrefix}_Uncover` });
+      activeUncoveredCoverByCart[cartPrefix] = null;
+    }
+    if (!activeCartCoverByCart[cartPrefix]) {
+      emitUIInteraction({ cart: `${cartPrefix}_Cover` });
+      activeCartCoverByCart[cartPrefix] = 'Cover';
+    }
+  } else {
+    if (activeCartCoverByCart[cartPrefix]) {
+      emitUIInteraction({ cart: `${cartPrefix}_Cover` });
+      activeCartCoverByCart[cartPrefix] = null;
+    }
+    if (!activeUncoveredCoverByCart[cartPrefix]) {
+      emitUIInteraction({ cart: `${cartPrefix}_Uncover` });
+      activeUncoveredCoverByCart[cartPrefix] = 'Uncover';
+    }
+  }
 }
 
 export function sendFoldMessage(

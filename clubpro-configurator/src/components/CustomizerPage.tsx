@@ -53,6 +53,7 @@ import {
   sendEnclosureMessage,
   sendEnclosureColorMessage,
   sendCoverMessage,
+  sendCoverVisibilityMessage,
   sendFoldMessage,
   sendMapMessage,
 } from '../utils/pixelStreaming';
@@ -333,6 +334,7 @@ export const CustomizerPage: React.FC<CustomizerPageProps> = ({
     setSelectedWheel(defWheel);
     resetRimGroupState(brand.name);
     setSelectedAccessories([]);
+    setIsCartCoverVisible(true);
     setFoldStateByEnclosure({});
   }, [brand.id, brand.name]);
 
@@ -425,6 +427,7 @@ export const CustomizerPage: React.FC<CustomizerPageProps> = ({
 
   const [selectedOption, setSelectedOption] = useState<'studio' | 'environment'>('environment');
   const [foldStateByEnclosure, setFoldStateByEnclosure] = useState<Record<string, boolean>>({});
+  const [isCartCoverVisible, setIsCartCoverVisible] = useState<boolean>(true);
   const isStudioLightingOn = true;
   const [isCartDrawerOpen, setIsCartDrawerOpen] = useState(false);
 
@@ -458,6 +461,7 @@ export const CustomizerPage: React.FC<CustomizerPageProps> = ({
 
     setSelectedEnclosure(null);
     setSelectedAccessories([]);
+    setIsCartCoverVisible(true);
     setFoldStateByEnclosure({});
     hasSelectedEnclosureColorRef.current = false;
     isEnclosureHiddenByCoverRef.current = false;
@@ -640,14 +644,39 @@ export const CustomizerPage: React.FC<CustomizerPageProps> = ({
     sendMapMessage(isEnvironment ? 'GolfCourse' : 'Studio');
   };
 
+  const isCartCoverSelected = selectedAccessories.includes(CART_COVER_ACCESSORY_ID);
+  const isCartCoverDisplayed = isCartCoverSelected && isCartCoverVisible;
+
   const canShowFoldToggle = Boolean(
     selectedEnclosure &&
       isFoldableEnclosure(selectedEnclosure) &&
-      !selectedAccessories.includes(CART_COVER_ACCESSORY_ID)
+      !isCartCoverDisplayed
   );
   const isFolded = selectedEnclosure
     ? Boolean(foldStateByEnclosure[selectedEnclosure.id])
     : false;
+
+  const handleCartCoverVisibilityToggle = (shouldCover: boolean) => {
+    if (!isCartCoverSelected || isCartCoverVisible === shouldCover) return;
+
+    setIsCartCoverVisible(shouldCover);
+
+    if (shouldCover) {
+      // Covered: hide active enclosure mesh (if any), turn OFF Uncovered, turn ON Covered
+      if (selectedEnclosure && !isEnclosureHiddenByCoverRef.current) {
+        hideActiveEnclosureMesh(selectedEnclosure);
+        isEnclosureHiddenByCoverRef.current = true;
+      }
+      sendCoverVisibilityMessage(true, brand.name, selectedWheel?.id);
+    } else {
+      // Uncovered: turn OFF Covered, turn ON Uncovered, and restore active enclosure mesh
+      sendCoverVisibilityMessage(false, brand.name, selectedWheel?.id);
+      if (isEnclosureHiddenByCoverRef.current && selectedEnclosure) {
+        showActiveEnclosureMesh(selectedEnclosure);
+        isEnclosureHiddenByCoverRef.current = false;
+      }
+    }
+  };
 
   const handleFoldToggle = (shouldFold: boolean) => {
     if (!selectedEnclosure || !isFoldableEnclosure(selectedEnclosure)) return;
@@ -681,13 +710,16 @@ export const CustomizerPage: React.FC<CustomizerPageProps> = ({
 
     if (id === CART_COVER_ACCESSORY_ID) {
       if (!isCurrentlySelected) {
+        setIsCartCoverVisible(true);
         if (selectedEnclosure && !isEnclosureHiddenByCoverRef.current) {
           hideActiveEnclosureMesh(selectedEnclosure);
           isEnclosureHiddenByCoverRef.current = true;
         }
         sendCoverMessage(id, brand.name, selectedWheel?.id);
       } else {
+        // Cart Cover deselected: turns OFF whichever state is active (Covered or Uncovered)
         sendCoverMessage(id, brand.name, selectedWheel?.id);
+        setIsCartCoverVisible(true);
         if (isEnclosureHiddenByCoverRef.current && selectedEnclosure) {
           showActiveEnclosureMesh(selectedEnclosure);
           isEnclosureHiddenByCoverRef.current = false;
@@ -734,7 +766,7 @@ export const CustomizerPage: React.FC<CustomizerPageProps> = ({
       const nextEnc = applyEnclosureVariantForColor(enc, selectedEnclosureColor?.name);
       activeTargetIdsRef.current.enclosure = getUnrealEnclosureId(nextEnc);
       setSelectedEnclosure(nextEnc);
-      if (selectedAccessories.includes(CART_COVER_ACCESSORY_ID)) {
+      if (isCartCoverDisplayed) {
         isEnclosureHiddenByCoverRef.current = true;
       } else {
         isEnclosureHiddenByCoverRef.current = false;
@@ -972,6 +1004,7 @@ export const CustomizerPage: React.FC<CustomizerPageProps> = ({
       handleRemoveEnclosure();
     }
     setSelectedAccessories([]);
+    setIsCartCoverVisible(true);
   };
 
   return (
@@ -1000,6 +1033,9 @@ export const CustomizerPage: React.FC<CustomizerPageProps> = ({
           showFoldToggle={canShowFoldToggle}
           isFolded={isFolded}
           onFoldToggle={handleFoldToggle}
+          showCoverToggle={isCartCoverSelected}
+          isCartCoverVisible={isCartCoverVisible}
+          onCoverVisibilityToggle={handleCartCoverVisibilityToggle}
           selectedColor={selectedColor}
           selectedEnclosure={selectedEnclosure}
           isStudioLightingOn={isStudioLightingOn}

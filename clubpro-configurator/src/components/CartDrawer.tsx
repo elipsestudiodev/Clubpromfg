@@ -69,7 +69,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
     <>
       {/* Backdrop */}
       <div
-        className={`fixed inset-0 bg-black/45 backdrop-blur-[2px] z-50 transition-opacity duration-300 ${
+        className={`fixed inset-0  z-50 transition-opacity duration-300 ${
           isOpen ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
         }`}
         onClick={onClose}
@@ -78,7 +78,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
 
       {/* Slide-in Build Summary Drawer */}
       <aside
-        className={`fixed top-0 right-0 h-full w-full max-w-[420px] sm:max-w-[444px] bg-white text-[#111418] z-50 flex flex-col border-l border-[#e5e7eb] transform transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] ${
+        className={`fixed top-0 right-0 h-full w-full max-w-[420px] sm:max-w-[428px] bg-white text-[#111418] z-50 flex flex-col border-l border-[#e5e7eb] transform transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] ${
           isOpen
             ? 'translate-x-0 shadow-[-12px_0_36px_rgba(17,20,24,0.16)]'
             : 'translate-x-full shadow-none pointer-events-none'

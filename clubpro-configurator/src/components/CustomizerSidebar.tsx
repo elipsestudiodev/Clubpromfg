@@ -1,6 +1,6 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Check, ChevronDown, Lock, Package } from 'lucide-react';
+import { Check, Lock, Package } from 'lucide-react';
 import {
   ACCESSORY_OPTIONS,
   BILLING_QUANTITY_PER_ITEM,
@@ -58,7 +58,7 @@ export interface CustomizerSidebarProps {
 
 export const CustomizerSidebar: React.FC<CustomizerSidebarProps> = ({
   activeBrandGroup,
-  brandGroups,
+  brandGroups: _brandGroups,
   currentModelId,
   onSwitchModel,
   isSwitchingCart = false,
@@ -77,20 +77,9 @@ export const CustomizerSidebar: React.FC<CustomizerSidebarProps> = ({
   onOpenBuildSummary,
   onProceedToCheckout: _onProceedToCheckout,
 }) => {
+  void _brandGroups;
   void _onProceedToCheckout;
-  const [isBrandDropdownOpen, setIsBrandDropdownOpen] = useState(false);
   const [showAllAccessories, setShowAllAccessories] = useState(false);
-  const brandDropdownRef = useRef<HTMLDivElement | null>(null);
-
-  useEffect(() => {
-    const handleOutsideClick = (e: MouseEvent) => {
-      if (brandDropdownRef.current && !brandDropdownRef.current.contains(e.target as Node)) {
-        setIsBrandDropdownOpen(false);
-      }
-    };
-    document.addEventListener('mousedown', handleOutsideClick);
-    return () => document.removeEventListener('mousedown', handleOutsideClick);
-  }, []);
 
   const displayedAccessories = showAllAccessories
     ? accessoryOptions
@@ -101,7 +90,7 @@ export const CustomizerSidebar: React.FC<CustomizerSidebarProps> = ({
     <aside className="hidden md:flex md:flex-none md:w-[390px] lg:w-[428px] xl:w-[456px] md:h-full bg-white border-l border-[#eceef2] flex-col z-20 shrink-0 select-none overflow-hidden">
       {/* Scrollable Configuration Area */}
       <div
-        className={`flex-1 min-h-0 overflow-y-auto thin-scrollbar px-6 lg:px-7 pt-10 pb-5 transition-opacity ${
+        className={`flex-1 min-h-0 overflow-y-auto thin-scrollbar px-6 lg:px-7 pt-4 pb-5 transition-opacity ${
           isSwitchingCart ? 'pointer-events-none opacity-60' : ''
         }`}
       >
@@ -136,52 +125,6 @@ export const CustomizerSidebar: React.FC<CustomizerSidebarProps> = ({
           <section>
             <div className="flex items-center justify-between gap-2 mb-3">
               <h2 className="text-[13.5px] font-semibold text-[#111418]">Model</h2>
-
-              <div className="relative" ref={brandDropdownRef}>
-                <button
-                  type="button"
-                  onClick={() => setIsBrandDropdownOpen((prev) => !prev)}
-                  className="inline-flex items-center gap-1 text-[11.5px] font-medium text-[#6b7280] hover:text-[#111418] px-2 py-0.5 rounded-md hover:bg-[#f3f4f6] transition-colors cursor-pointer"
-                  aria-expanded={isBrandDropdownOpen}
-                >
-                  <span>Switch Brand</span>
-                  <ChevronDown
-                    className={`w-3.5 h-3.5 transition-transform duration-150 ${
-                      isBrandDropdownOpen ? 'rotate-180' : ''
-                    }`}
-                  />
-                </button>
-
-                {isBrandDropdownOpen && (
-                  <div className="absolute right-0 mt-1.5 w-44 rounded-xl bg-white border border-[#e5e7eb] shadow-[0_12px_30px_rgba(17,20,24,0.12)] py-1.5 z-40">
-                    {brandGroups.map((group) => {
-                      const isActiveGroup = group.id === activeBrandGroup.id;
-                      return (
-                        <button
-                          key={group.id}
-                          type="button"
-                          onClick={() => {
-                            setIsBrandDropdownOpen(false);
-                            if (!isActiveGroup) {
-                              onSwitchModel(group.models[0]);
-                            }
-                          }}
-                          className={`w-full px-3.5 py-2 text-left text-xs flex items-center justify-between transition-colors cursor-pointer ${
-                            isActiveGroup
-                              ? 'bg-[#FFF9DB] font-semibold text-[#111418]'
-                              : 'text-[#374151] hover:bg-[#f9fafb]'
-                          }`}
-                        >
-                          <span>{group.displayName}</span>
-                          {isActiveGroup && (
-                            <span className="w-2 h-2 rounded-full bg-[#FFD200]" />
-                          )}
-                        </button>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
             </div>
 
             <div className="flex flex-wrap items-center gap-2.5">
