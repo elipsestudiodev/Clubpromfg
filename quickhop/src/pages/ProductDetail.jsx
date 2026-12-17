@@ -153,9 +153,17 @@ export default function ProductDetail() {
       <div className="bg-[#f9c821] border-b border-gray-200 sticky top-45 z-10 mb-6 hidden md:block">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 flex items-center justify-between text-sm ">
           <nav className="flex items-center gap-1.5 text-white">
-            <Link to="/" className="hover:text-black">
+            <a
+              href="/quick-shop/"
+              onClick={(e) => {
+                e.preventDefault();
+                navigate("/");
+                window.history.replaceState(null, "", "/quick-shop/");
+              }}
+              className="hover:text-black"
+            >
               Home
-            </Link>
+            </a>
             <ChevronRight size={14} />
             <Link to="/shop" className="hover:text-black">
               Shop

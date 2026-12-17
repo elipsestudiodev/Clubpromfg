@@ -45,7 +45,15 @@ export default function Header() {
         />
       </Link> */}
       <div className="flex items-center shrink-0">
-        <Link to={"/"} className="h-[56px] flex flex-col justify-between items-center">
+        <a
+          href="/greengrass/"
+          onClick={(e) => {
+            e.preventDefault();
+            navigate("/");
+            window.history.replaceState(null, "", "/greengrass/");
+          }}
+          className="h-[56px] flex flex-col justify-between items-center"
+        >
           <img
             src={Logo}
             className="h-[43px] w-auto object-contain"
@@ -54,7 +62,7 @@ export default function Header() {
           <span className="text-[11px] font-medium leading-none text-gray-700 text-center">
             Green Grass and Quick Shop
           </span>
-        </Link>
+        </a>
       </div>
       <div className="flex items-center gap-3">
         <a

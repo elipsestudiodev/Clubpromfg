@@ -1,13 +1,21 @@
 // src/components/layout/MobileHeader.jsx
 import { useState } from "react";
 import { User, ShoppingCart, Menu } from "lucide-react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import CartSidebar from "../ui/CartSidebar";
 import { useCart } from "../../context/CartContext";
  import logo from '../clubpro_logo.webp';
 
 export default function MobileHeader() {
+  const navigate = useNavigate();
   const [isMenuOpen, setIsMenuOpen] = useState(false);
+
+  const handleHomeClick = (e) => {
+    e.preventDefault();
+    setIsMenuOpen(false);
+    navigate("/");
+    window.history.replaceState(null, "", "/quick-shop/");
+  };
   const [isCartOpen, setIsCartOpen] = useState(false);
 
   const { cartItems } = useCart();
@@ -23,7 +31,7 @@ export default function MobileHeader() {
       <header className="md:hidden fixed top-0 left-0 right-0 z-50 bg-white border-b shadow-sm">
         <div className="flex items-center justify-between px-4 py-3">
           {/* Logo */}
-          <Link to="/" className="flex flex-col items-center">
+          <a href="/quick-shop/" onClick={handleHomeClick} className="flex flex-col items-center">
             <img
               src={logo}
               className="h-11 sm:h-12 w-auto object-contain"
@@ -32,7 +40,7 @@ export default function MobileHeader() {
             <span className="text-[11px] font-medium mt-0.5 leading-none text-gray-700 text-center">
               Green Grass and Quick Shop
             </span>
-          </Link>
+          </a>
 
           {/* Right Icons */}
           <div className="flex items-center gap-5">
@@ -92,16 +100,27 @@ export default function MobileHeader() {
             { to: "/shop", label: "Shop" },
             { to: "/contact", label: "Contact" },
             { to: "/faqs", label: "FAQs" },
-          ].map((item) => (
-            <Link
-              key={item.to}
-              to={item.to}
-              onClick={() => setIsMenuOpen(false)}
-              className="block py-3 px-4 text-lg font-medium hover:bg-amber-50 rounded-lg"
-            >
-              {item.label}
-            </Link>
-          ))}
+          ].map((item) =>
+            item.to === "/" ? (
+              <a
+                key={item.to}
+                href="/quick-shop/"
+                onClick={handleHomeClick}
+                className="block py-3 px-4 text-lg font-medium hover:bg-amber-50 rounded-lg"
+              >
+                {item.label}
+              </a>
+            ) : (
+              <Link
+                key={item.to}
+                to={item.to}
+                onClick={() => setIsMenuOpen(false)}
+                className="block py-3 px-4 text-lg font-medium hover:bg-amber-50 rounded-lg"
+              >
+                {item.label}
+              </Link>
+            )
+          )}
         </nav>
       </div>
 

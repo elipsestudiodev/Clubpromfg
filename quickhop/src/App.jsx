@@ -1,4 +1,5 @@
-import { Routes, Route } from "react-router-dom";
+import { useEffect } from "react";
+import { Routes, Route, useLocation } from "react-router-dom";
 import MainLayout from "./components/layout/MainLayout";
 
 import HomePage from "./pages/HomePage";
@@ -17,6 +18,19 @@ import WarrantyRegistration from "./pages/WarrantyRegistration";
 import ForgotPassword from "./pages/ForgotPassword";
 
 function App() {
+  const location = useLocation();
+
+  // Always keep trailing slash on root URL: /quick-shop -> /quick-shop/
+  useEffect(() => {
+    if (window.location.pathname === "/quick-shop") {
+      window.history.replaceState(
+        null,
+        "",
+        `/quick-shop/${window.location.search}${window.location.hash}`
+      );
+    }
+  }, [location]);
+
   return (
 
     <Routes>

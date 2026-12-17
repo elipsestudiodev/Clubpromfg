@@ -1,4 +1,5 @@
-import { Routes, Route, Outlet, Navigate } from "react-router-dom";
+import { useEffect } from "react";
+import { Routes, Route, Outlet, Navigate, useLocation } from "react-router-dom";
 import { CartProvider } from "./context/CartContext";
 
 import TopBar from "./components/TopBar";
@@ -23,6 +24,19 @@ import OurPolicies from "./pages/OurPolicies";
 import ForgotPassword from "./pages/ForgotPassword";
 
 export default function App() {
+  const location = useLocation();
+
+  // Always keep trailing slash on root URL: /greengrass -> /greengrass/
+  useEffect(() => {
+    if (window.location.pathname === "/greengrass") {
+      window.history.replaceState(
+        null,
+        "",
+        `/greengrass/${window.location.search}${window.location.hash}`
+      );
+    }
+  }, [location]);
+
   return (
     <CartProvider>
       <div className="app-container">

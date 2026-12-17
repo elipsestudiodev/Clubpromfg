@@ -1,12 +1,19 @@
 import { ShoppingCart } from "lucide-react";
 import React, { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import CartSidebar from "./CartSidebar";
 import { useCart } from "../../context/CartContext";
 
 const MenuBar = () => {
+  const navigate = useNavigate();
   const [cartOpen, setCartOpen] = useState(false);
   const { cartItems } = useCart();
+
+  const handleHomeClick = (e) => {
+    e.preventDefault();
+    navigate("/");
+    window.history.replaceState(null, "", "/quick-shop/");
+  };
 
   return (
     <>
@@ -17,9 +24,9 @@ const MenuBar = () => {
           
           {/* Nav */}
           <nav className="flex items-center gap-8">
-            <Link to="/" className="font-medium hover:text-[#f9c821]">
+            <a href="/quick-shop/" onClick={handleHomeClick} className="font-medium hover:text-[#f9c821]">
               Home
-            </Link>
+            </a>
             <Link to="/shop" className="font-medium hover:text-[#f9c821]">
               Shop
             </Link>
