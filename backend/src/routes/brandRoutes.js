@@ -6,7 +6,8 @@ const {
   updateBrand,
   deleteBrand,
   allBrand,
-  getBrandBySlug
+  getBrandBySlug,
+  toggleBrandStatus,
 } = require('../controllers/brandController');
 const { upload } = require("../middlewares/multer");
 
@@ -18,6 +19,7 @@ router.get('/all-brands', allBrand);
 router.get('/brands/:id', getBrand);
 router.post('/brands', upload.brandLogo, createBrand);
 router.put('/brands/:id', upload.brandLogo, updateBrand);
+router.patch('/brands/:id/status', toggleBrandStatus);
 router.post('/bulk-delete-brands', deleteBrand);
 router.get('/brands/slug/:slug', getBrandBySlug);
 

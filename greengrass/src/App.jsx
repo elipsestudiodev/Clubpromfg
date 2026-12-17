@@ -1,4 +1,4 @@
-import { Routes, Route, Outlet } from "react-router-dom";
+import { Routes, Route, Outlet, Navigate } from "react-router-dom";
 import { CartProvider } from "./context/CartContext";
 
 import TopBar from "./components/TopBar";
@@ -48,9 +48,9 @@ export default function App() {
               }
             >
               <Route path="/" element={<Home />} />
-              <Route path="/clubcar" element={<ClubCar />} />
-              <Route path="/ezgo" element={<EzGo />} />
-              <Route path="/yamaha" element={<Yamaha />} />
+              <Route path="/clubcar" element={<Navigate to="/brand/clubcar" replace />} />
+              <Route path="/ezgo" element={<Navigate to="/brand/e-z-go" replace />} />
+              <Route path="/yamaha" element={<Navigate to="/brand/yamaha" replace />} />
               <Route path="/clubpro" element={<ClubPro />} />
               <Route path="/brand/:brandSlug" element={<GolfCartBuilder />} />
               <Route path="/checkout" element={<Checkout />} />

@@ -1,0 +1,111 @@
+{
+  "info": {
+    "name": "ClubPro - Public Product Search API",
+    "description": "Postman v2.1 collection for https://api.clubpromfg.com/api/products/search",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "https://api.clubpromfg.com",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "1. Search by Brand + Model + Product Name",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"brand\": \"ClubCar\",\n  \"model\": \"Precedent\",\n  \"product\": \"Enclosure\",\n  \"page\": 1,\n  \"limit\": 20\n}"
+        },
+        "url": {
+          "raw": "https://api.clubpromfg.com/api/products/search",
+          "protocol": "https",
+          "host": ["api", "clubpromfg", "com"],
+          "path": ["api", "products", "search"]
+        }
+      }
+    },
+    {
+      "name": "2. Search by Brand + Model Only",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"brandName\": \"ClubCar\",\n  \"modelName\": \"Precedent\"\n}"
+        },
+        "url": {
+          "raw": "https://api.clubpromfg.com/api/products/search",
+          "protocol": "https",
+          "host": ["api", "clubpromfg", "com"],
+          "path": ["api", "products", "search"]
+        }
+      }
+    },
+    {
+      "name": "3. Search by Product Name Only",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"productName\": \"Cover\"\n}"
+        },
+        "url": {
+          "raw": "https://api.clubpromfg.com/api/products/search",
+          "protocol": "https",
+          "host": ["api", "clubpromfg", "com"],
+          "path": ["api", "products", "search"]
+        }
+      }
+    },
+    {
+      "name": "4. Search with Brand + Model + Product + Color + Type",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"brand\": \"E-Z-GO\",\n  \"model\": \"TXT\",\n  \"product\": \"Enclosure\",\n  \"productType\": \"Enclosures\",\n  \"color\": \"Tan\",\n  \"page\": 1,\n  \"limit\": 20,\n  \"includeRelated\": true\n}"
+        },
+        "url": {
+          "raw": "https://api.clubpromfg.com/api/products/search",
+          "protocol": "https",
+          "host": ["api", "clubpromfg", "com"],
+          "path": ["api", "products", "search"]
+        }
+      }
+    },
+    {
+      "name": "5. All Latest Products (Empty Body)",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{}"
+        },
+        "url": {
+          "raw": "https://api.clubpromfg.com/api/products/search",
+          "protocol": "https",
+          "host": ["api", "clubpromfg", "com"],
+          "path": ["api", "products", "search"]
+        }
+      }
+    }
+  ]
+}

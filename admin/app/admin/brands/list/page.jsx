@@ -32,10 +32,11 @@ const columns = [
   { key: "name", label: "Name" },
   { key: "modelCount", label: "Models Count" },
   { key: "productCount", label: "Products Count" },
+  { key: "status", label: "Status" },
   {
     key: "actions",
     label: "Actions",
-    render: (row, { onDelete,onView }) => (
+    render: (row, { onDelete, onView, onToggleStatus }) => (
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <Button variant="ghost" size="icon">
@@ -44,16 +45,22 @@ const columns = [
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
           <DropdownMenuItem
-            onClick={() => onDelete(row.id)}
-            className="text-red-600"
+            onClick={() => onToggleStatus(row)}
+            className={row.isActive !== false ? "text-amber-600" : "text-emerald-600"}
           >
-            Delete
+            {row.isActive !== false ? "Deactivate" : "Activate"}
           </DropdownMenuItem>
           <DropdownMenuItem
             onClick={() => onView(row.id)}
             className="text-black-600"
           >
             View/Edit
+          </DropdownMenuItem>
+          <DropdownMenuItem
+            onClick={() => onDelete(row.id)}
+            className="text-red-600"
+          >
+            Delete
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
@@ -81,9 +88,11 @@ export default function Brands() {
 
   const [filters, setFilters] = useState({
     search: "",
+    status: "all",
     sort: "id",
     order: "desc",
   });
+  const [togglingId, setTogglingId] = useState(null);
 
   const fetchBrands = async () => {
     try {
@@ -93,6 +102,7 @@ export default function Brands() {
           page: pagination.currentPage,
           limit: pagination.limit,
           search: filters.search,
+          status: filters.status,
           sort: filters.sort,
           order: filters.order,
         },
@@ -104,6 +114,24 @@ export default function Brands() {
       toast.error("Failed to fetch brands");
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleToggleBrandStatus = async (brand) => {
+    const nextActive = brand.isActive === false;
+    setTogglingId(brand.id);
+    try {
+      await api.patch(`/brands/${brand.id}/status`, { isActive: nextActive });
+      setBrands((prev) =>
+        prev.map((b) => (b.id === brand.id ? { ...b, isActive: nextActive } : b))
+      );
+      toast.success(
+        `Brand "${brand.name}" ${nextActive ? "activated (visible on storefronts)" : "deactivated (hidden from storefronts)"}`
+      );
+    } catch (err) {
+      toast.error(err.response?.data?.error || "Failed to update brand status");
+    } finally {
+      setTogglingId(null);
     }
   };
 
@@ -216,6 +244,16 @@ export default function Brands() {
           value={filters.search}
           onChange={(e) => handleFilterChange("search", e.target.value)}
         />
+        <Select value={filters.status} onValueChange={(v) => handleFilterChange("status", v)}>
+          <SelectTrigger className="w-full sm:w-[180px]">
+            <SelectValue placeholder="Status" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">All Statuses</SelectItem>
+            <SelectItem value="active">Active Only</SelectItem>
+            <SelectItem value="inactive">Inactive Only</SelectItem>
+          </SelectContent>
+        </Select>
         <Select value={filters.sort} onValueChange={(v) => handleFilterChange("sort", v)}>
           <SelectTrigger className="w-full sm:w-[180px]">
             <SelectValue placeholder="Sort by" />
@@ -293,7 +331,36 @@ export default function Brands() {
                       <TableCell>{brand._count?.models || 0}</TableCell>
                       <TableCell>{brand._count?.products || 0}</TableCell>
                       <TableCell>
+                        <button
+                          type="button"
+                          disabled={togglingId === brand.id}
+                          onClick={() => handleToggleBrandStatus(brand)}
+                          className={`inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold border transition cursor-pointer disabled:opacity-50 ${
+                            brand.isActive !== false
+                              ? "bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100"
+                              : "bg-gray-100 text-gray-600 border-gray-300 hover:bg-gray-200"
+                          }`}
+                          title={
+                            brand.isActive !== false
+                              ? "Click to deactivate and hide from storefronts"
+                              : "Click to activate and show on storefronts"
+                          }
+                        >
+                          <span
+                            className={`w-2 h-2 rounded-full ${
+                              brand.isActive !== false ? "bg-emerald-500" : "bg-gray-400"
+                            }`}
+                          />
+                          {togglingId === brand.id
+                            ? "Updating..."
+                            : brand.isActive !== false
+                            ? "Active"
+                            : "Inactive"}
+                        </button>
+                      </TableCell>
+                      <TableCell>
                         {columns.find((c) => c.key === "actions").render(brand, {
+                          onToggleStatus: handleToggleBrandStatus,
                           onDelete: (id) => {
                             setSingleDeleteId(id);
                             setPendingAction("delete");

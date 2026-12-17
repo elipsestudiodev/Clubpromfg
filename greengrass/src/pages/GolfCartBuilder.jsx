@@ -6,6 +6,7 @@ import { useCart } from "../context/CartContext";
 import { useNavigate } from "react-router-dom";
 import cardImg from "/assets/cpm_club_car.webp";
 import { api, BASE_URL, API_HOST } from "../utils/api";
+import ConfiguratorIframe, { resolveConfiguratorSlug } from "../components/ConfiguratorIframe";
 
 // Skeleton Loader Component
 const SkeletonLoader = () => (
@@ -286,15 +287,16 @@ export default function GolfCartBuilder() {
     ? parseFloat(selectedProduct.price || 0).toFixed(2)
     : null;
 
-  if (loading && !brand) {
+  const configuratorSlug = resolveConfiguratorSlug(brandSlug, brand?.name);
+
+  if (loading && !brand && !configuratorSlug) {
     return <PageLoader />;
   }
-
 
   return (
     <div className="min-h-screen bg-white text-gray-800 font-sans pt-8 pb-20">
       {/* Header */}
-      <div className="container mx-auto px-6 mb-8">
+      <div className="container mx-auto px-6 mb-6">
         <div className="flex items-center flex-wrap gap-1 text-xs md:text-sm tracking-widest text-gray-500 mb-2">
           <span
             className="text-[#f9c821] cursor-pointer hover:underline"
@@ -302,19 +304,19 @@ export default function GolfCartBuilder() {
           >
             HOME
           </span>
-          {brand?.name && (
+          {(brand?.name || configuratorSlug) && (
             <>
               <span className="mx-1">/</span>
-              <span className="text-gray-600 uppercase">{brand.name}</span>
+              <span className="text-gray-600 uppercase">{brand?.name || brandSlug}</span>
             </>
           )}
-          {selectedModel?.name && (
+          {!configuratorSlug && selectedModel?.name && (
             <>
               <span className="mx-1">/</span>
               <span className="text-gray-600 uppercase">{selectedModel.name}</span>
             </>
           )}
-          {openSection && (
+          {!configuratorSlug && openSection && (
             <>
               <span className="mx-1">/</span>
               <span className="text-gray-800 uppercase font-semibold">{openSection}</span>
@@ -324,7 +326,7 @@ export default function GolfCartBuilder() {
         <h1 className="flex items-center justify-between text-3xl md:text-5xl font-serif font-bold">
           <div className="flex items-center gap-2">
             <span className="text-gray-900">Build Your</span>
-            <span className="text-[#f9c821]">{brand?.name || "..."}</span>
+            <span className="text-[#f9c821]">{brand?.name || brandSlug || "..."}</span>
           </div>
           {brandLogo ? (
             <img
@@ -332,15 +334,21 @@ export default function GolfCartBuilder() {
               alt={`${brand?.name} Logo`}
               className="h-6 md:h-10 object-contain"
             />
-          ) : (
-            <div className="h-10 w-32 bg-gray-200 rounded animate-pulse"></div>
-          )}
+          ) : null}
         </h1>
-        <span className="text-gray-900 text-md mt-5">
-          Note: Click the arrows to navigate through the images.
-        </span>
+        {!configuratorSlug && (
+          <span className="text-gray-900 text-md mt-5">
+            Note: Click the arrows to navigate through the images.
+          </span>
+        )}
       </div>
 
+      {configuratorSlug ? (
+        <ConfiguratorIframe
+          configuratorSlug={configuratorSlug}
+          brandName={brand?.name || brandSlug}
+        />
+      ) : (
       <div className="container mx-auto px-6 flex flex-col lg:flex-row gap-8 lg:gap-12">
         {/* Left - Image */}
         <div className="lg:w-[65%]">
@@ -603,6 +611,7 @@ export default function GolfCartBuilder() {
           </div>
         </div>
       </div>
+      )}
     </div>
   );
 }

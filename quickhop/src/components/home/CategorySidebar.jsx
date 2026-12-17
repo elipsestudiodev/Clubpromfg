@@ -109,15 +109,17 @@ export default function CategorySidebar() {
           ))
         )}
         {/* <UtilitySidebar /> */}
-        <StaticCategoryItem
-          name={utilityBrand.name}
-          logo={`${API_HOST}${utilityBrand.logo}`}
-          imgAlt={utilityBrand.imgAlt}
-          path={utilityBrand.path}
-          models={utilityBrand.models || []} // ← pass models array!
-          variant="sidebar"
-          brandSlug={`/shop/${utilityBrand.models[0]?.brandName}`}
-        />
+        {brands.some((b) => b.name.toLowerCase() === "utility") && (
+          <StaticCategoryItem
+            name={utilityBrand.name}
+            logo={`${API_HOST}${utilityBrand.logo}`}
+            imgAlt={utilityBrand.imgAlt}
+            path={utilityBrand.path}
+            models={utilityBrand.models || []} // ← pass models array!
+            variant="sidebar"
+            brandSlug={`/shop/${utilityBrand.models[0]?.brandName}`}
+          />
+        )}
       </ul>
     </div>
   );

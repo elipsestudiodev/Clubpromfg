@@ -4,7 +4,7 @@ const fs = require("fs");
 
 const prisma = new PrismaClient();
 
-// Get all brands (paginated)
+// Get all brands (paginated — used by Admin Panel)
 const getBrands = async (req, res) => {
   const {
     page = 1,
@@ -15,28 +15,40 @@ const getBrands = async (req, res) => {
     order = "asc",
   } = req.query;
 
-  const skip = (page - 1) * limit;
+  const skip = (Number(page) - 1) * Number(limit);
   const take = Number(limit);
 
-  try {
-    const brands = await prisma.brand.findMany({
-      include: {
-        _count: { select: { models: true, products: true } },
-      },
-      orderBy: {
-        [sort]: order,
-      },
-      take,
-      skip,
-    });
+  const where = {};
+  if (search && String(search).trim()) {
+    where.name = { contains: String(search).trim() };
+  }
+  if (status === "active") {
+    where.isActive = true;
+  } else if (status === "inactive") {
+    where.isActive = false;
+  }
 
-    const totalItems = await prisma.brand.count();
+  try {
+    const [brands, totalItems] = await Promise.all([
+      prisma.brand.findMany({
+        where,
+        include: {
+          _count: { select: { models: true, products: true } },
+        },
+        orderBy: {
+          [sort]: order,
+        },
+        take,
+        skip,
+      }),
+      prisma.brand.count({ where }),
+    ]);
 
     res.json({
       data: brands,
       pagination: {
         totalItems,
-        totalPages: Math.ceil(totalItems / limit),
+        totalPages: Math.ceil(totalItems / Number(limit)),
         currentPage: Number(page),
         limit: Number(limit),
       },
@@ -68,10 +80,52 @@ const getBrand = async (req, res) => {
 
 const allBrand = async (req, res) => {
   try {
-    const brands = await prisma.brand.findMany();
+    const includeInactive = req.query.includeInactive === "true";
+    const brands = await prisma.brand.findMany({
+      where: includeInactive ? {} : { isActive: true },
+      include: {
+        models: true,
+      },
+      orderBy: { id: "asc" },
+    });
     res.json(brands);
   } catch (error) {
     res.status(500).json({ error: error.message });
+  }
+};
+
+// Toggle or set brand active/inactive status
+const toggleBrandStatus = async (req, res) => {
+  const { id } = req.params;
+  try {
+    const brandId = parseInt(id, 10);
+    if (!Number.isInteger(brandId)) {
+      return res.status(400).json({ error: "Invalid brand ID" });
+    }
+
+    const existing = await prisma.brand.findUnique({ where: { id: brandId } });
+    if (!existing) {
+      return res.status(404).json({ error: "Brand not found" });
+    }
+
+    const nextActive =
+      req.body && req.body.isActive !== undefined
+        ? req.body.isActive === true || req.body.isActive === "true" || req.body.isActive === 1
+        : !existing.isActive;
+
+    const updated = await prisma.brand.update({
+      where: { id: brandId },
+      data: { isActive: nextActive },
+    });
+
+    return res.json({
+      success: true,
+      message: `Brand "${updated.name}" is now ${updated.isActive ? "Active" : "Inactive"}`,
+      brand: updated,
+    });
+  } catch (error) {
+    console.error("toggleBrandStatus error:", error);
+    return res.status(500).json({ error: "Failed to update brand status" });
   }
 };
 
@@ -231,6 +285,9 @@ const updateBrand = async (req, res) => {
         seoKeywords: seoKeywords !== undefined ? seoKeywords : existingBrand.seoKeywords,
         slug: finalSlug,
         path: finalPath,
+        ...(req.body.isActive !== undefined
+          ? { isActive: req.body.isActive === true || req.body.isActive === "true" || req.body.isActive === 1 }
+          : {}),
       },
     });
 
@@ -316,4 +373,5 @@ module.exports = {
   updateBrand,
   deleteBrand,
   getBrandBySlug,
+  toggleBrandStatus,
 };
