@@ -5,9 +5,10 @@ import { useCart } from "../context/CartContext";
 import { BASE_URL } from "../utils/api";
 
 export const CONFIGURATOR_BASE_URL =
-  "https://legacy.elipsestudio.com/ClubPro-Configurator/dev/product";
+  "https://configurator.clubpromfg.com/product";
 
 const ALLOWED_ORIGINS = new Set([
+  "https://configurator.clubpromfg.com",
   "https://legacy.elipsestudio.com",
   "http://legacy.elipsestudio.com",
   "http://localhost:3000",
