@@ -642,19 +642,19 @@ export default function AddProduct() {
 
                   {watchedMoqEnabled && (
                     <div className="space-y-3 pt-2 border-t border-amber-200/70 dark:border-amber-800/40">
-                      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-4 items-end">
                         <FormField
                           control={form.control}
                           name="moqPricingMode"
                           render={({ field }) => (
-                            <FormItem>
+                            <FormItem className="sm:col-span-2 lg:col-span-6 min-w-0">
                               <FormLabel>Pricing Mode</FormLabel>
                               <Select
                                 onValueChange={field.onChange}
                                 value={field.value || "DISCOUNT"}
                               >
                                 <FormControl>
-                                  <SelectTrigger>
+                                  <SelectTrigger className="w-full min-w-0 bg-white dark:bg-background">
                                     <SelectValue placeholder="Select pricing mode" />
                                   </SelectTrigger>
                                 </FormControl>
@@ -675,14 +675,15 @@ export default function AddProduct() {
                           control={form.control}
                           name="moqQuantity"
                           render={({ field }) => (
-                            <FormItem>
-                              <FormLabel>Minimum Wholesale Qty (MOQ)</FormLabel>
+                            <FormItem className="lg:col-span-3 min-w-0">
+                              <FormLabel>Min Wholesale Qty (MOQ)</FormLabel>
                               <FormControl>
                                 <Input
                                   type="number"
                                   min="2"
                                   step="1"
                                   placeholder="6"
+                                  className="w-full bg-white dark:bg-background"
                                   {...field}
                                   value={field.value ?? 6}
                                 />
@@ -695,10 +696,10 @@ export default function AddProduct() {
                           control={form.control}
                           name="moqDiscountPercent"
                           render={({ field }) => (
-                            <FormItem>
+                            <FormItem className="lg:col-span-3 min-w-0">
                               <FormLabel>
                                 {watchedMoqPricingMode === "SURCHARGE"
-                                  ? "Single-Unit (1 pc) Markup (%)"
+                                  ? "1-pc Markup (%)"
                                   : "MOQ Discount (%)"}
                               </FormLabel>
                               <FormControl>
@@ -708,6 +709,7 @@ export default function AddProduct() {
                                   max={watchedMoqPricingMode === "SURCHARGE" ? "500" : "90"}
                                   step="0.5"
                                   placeholder="10"
+                                  className="w-full bg-white dark:bg-background"
                                   {...field}
                                   value={field.value ?? 10}
                                 />

@@ -1306,6 +1306,206 @@ const searchProductsPublic = async (req, res) => {
   }
 };
 
+// ==================== ADD / UPDATE MULTI-COLOR VARIANTS FOR EXISTING PRODUCT ====================
+// POST /api/product/:id/color-variants
+const addProductColorVariants = async (req, res) => {
+  try {
+    const productId = parseInt(req.params.id, 10);
+    if (!Number.isInteger(productId)) {
+      return res.status(400).json({ message: "Invalid product ID" });
+    }
+
+    const baseProduct = await prisma.product.findUnique({
+      where: { id: productId },
+    });
+    if (!baseProduct) {
+      return res.status(404).json({ message: "Product not found" });
+    }
+
+    const rawVariants = Array.isArray(req.body?.colorVariants)
+      ? req.body.colorVariants
+      : [];
+    if (rawVariants.length === 0) {
+      return res.status(400).json({ message: "Please provide at least one color variant" });
+    }
+
+    const slugify = (val) =>
+      String(val || "")
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/(^-|-$)/g, "");
+
+    const colorCode = (val) =>
+      String(val || "")
+        .toUpperCase()
+        .replace(/[^A-Z0-9]/g, "")
+        .slice(0, 4) || "CLR";
+
+    const baseSlug = (baseProduct.slug || slugify(baseProduct.name))
+      .replace(new RegExp(`-${slugify(baseProduct.color || "")}$`), "");
+    const baseSku = baseProduct.sku
+      ? baseProduct.sku.replace(new RegExp(`-${colorCode(baseProduct.color || "")}$`), "")
+      : null;
+
+    let createdCount = 0;
+    let updatedCount = 0;
+
+    for (const v of rawVariants) {
+      const cleanColor = String(v?.color || "").trim();
+      if (!cleanColor) continue;
+
+      const existingSibling = await prisma.product.findFirst({
+        where: {
+          name: baseProduct.name,
+          brandId: baseProduct.brandId,
+          modelId: baseProduct.modelId,
+          typeId: baseProduct.typeId,
+          color: cleanColor,
+        },
+      });
+
+      const vPrice =
+        v.regularPrice !== undefined && v.regularPrice !== "" && v.regularPrice !== null && Number(v.regularPrice) > 0
+          ? parseFloat(v.regularPrice)
+          : Number(baseProduct.regularPrice);
+      const vStock =
+        v.stock !== undefined && v.stock !== "" && v.stock !== null
+          ? parseInt(v.stock, 10)
+          : Number(baseProduct.stock || 0);
+      const vMtoAlways =
+        v.mtoAlways !== undefined ? Boolean(v.mtoAlways) : Boolean(baseProduct.mtoAlways);
+      const vMtoEnabled = vMtoAlways || Boolean(baseProduct.mtoEnabled);
+
+      if (existingSibling) {
+        const updated = await prisma.product.update({
+          where: { id: existingSibling.id },
+          data: {
+            ...(v.sku ? { sku: String(v.sku).trim() } : {}),
+            regularPrice: vPrice,
+            stock: vStock,
+            mtoAlways: vMtoAlways,
+            mtoEnabled: vMtoEnabled,
+          },
+          include: { brand: { select: { name: true } }, model: { select: { name: true } }, productType: { select: { name: true } } },
+        });
+        updatedCount += 1;
+        try {
+          await fishbowl.syncProduct(updated);
+        } catch (fbErr) {
+          console.warn(`[Fishbowl Sync Warning] Variant ${updated.id} (${cleanColor}):`, fbErr.message);
+        }
+      } else {
+        const candidateSlug = `${baseSlug}-${slugify(cleanColor)}`;
+        const slugExists = await prisma.product.findUnique({ where: { slug: candidateSlug } });
+        const finalSlug = slugExists ? `${candidateSlug}-${Date.now().toString().slice(-4)}` : candidateSlug;
+        const finalSku = v.sku
+          ? String(v.sku).trim()
+          : baseSku
+          ? `${baseSku}-${colorCode(cleanColor)}`
+          : null;
+
+        const created = await prisma.product.create({
+          data: {
+            name: baseProduct.name,
+            sku: finalSku,
+            regularPrice: vPrice,
+            salePrice: baseProduct.salePrice,
+            stock: vStock,
+            moqEnabled: baseProduct.moqEnabled,
+            moqQuantity: baseProduct.moqQuantity,
+            moqDiscountPercent: baseProduct.moqDiscountPercent,
+            moqPricingMode: baseProduct.moqPricingMode,
+            mtoEnabled: vMtoEnabled,
+            mtoAlways: vMtoAlways,
+            mtoThreshold: baseProduct.mtoThreshold,
+            mtoLeadTimeWeeks: baseProduct.mtoLeadTimeWeeks,
+            mtoMoqQuantity: baseProduct.mtoMoqQuantity,
+            mtoPrice: baseProduct.mtoPrice,
+            logoEligible: baseProduct.logoEligible,
+            maxLogos: baseProduct.maxLogos,
+            color: cleanColor,
+            brandId: baseProduct.brandId,
+            modelId: baseProduct.modelId,
+            typeId: baseProduct.typeId,
+            weightLb: baseProduct.weightLb,
+            lengthIn: baseProduct.lengthIn,
+            widthIn: baseProduct.widthIn,
+            heightIn: baseProduct.heightIn,
+            description: baseProduct.description,
+            seoTitle: baseProduct.seoTitle,
+            seoDescription: baseProduct.seoDescription,
+            seoKeywords: baseProduct.seoKeywords,
+            slug: finalSlug,
+            imageOne: baseProduct.imageOne,
+            imgAltOne: baseProduct.imgAltOne,
+            imageTwo: baseProduct.imageTwo,
+            imgAltTwo: baseProduct.imgAltTwo,
+            imageThree: baseProduct.imageThree,
+            imgAltThree: baseProduct.imgAltThree,
+            imageFour: baseProduct.imageFour,
+            imgAltFour: baseProduct.imgAltFour,
+          },
+          include: { brand: { select: { name: true } }, model: { select: { name: true } }, productType: { select: { name: true } } },
+        });
+        createdCount += 1;
+
+        try {
+          const fbResult = await fishbowl.syncProduct(created);
+          if (fbResult?.partNumber) {
+            const fbStock = await fishbowl.getPartInventory(fbResult.partNumber);
+            await prisma.product.update({
+              where: { id: created.id },
+              data: {
+                fishbowlPartNumber: fbResult.partNumber,
+                ...(fbStock !== null ? { stock: fbStock } : {}),
+              },
+            });
+          }
+        } catch (fbErr) {
+          console.warn(`[Fishbowl Sync Warning] New variant ${created.id} (${cleanColor}):`, fbErr.message);
+        }
+      }
+    }
+
+    const colorVariants = await prisma.product.findMany({
+      where: {
+        name: baseProduct.name,
+        brandId: baseProduct.brandId,
+        modelId: baseProduct.modelId,
+        typeId: baseProduct.typeId,
+      },
+      select: {
+        id: true,
+        name: true,
+        slug: true,
+        sku: true,
+        color: true,
+        stock: true,
+        regularPrice: true,
+        salePrice: true,
+        imageOne: true,
+        mtoEnabled: true,
+        mtoAlways: true,
+      },
+      orderBy: { id: "asc" },
+    });
+
+    return res.status(200).json({
+      success: true,
+      message: `Saved color variants (${createdCount} created, ${updatedCount} updated)`,
+      createdCount,
+      updatedCount,
+      colorVariants,
+    });
+  } catch (error) {
+    console.error("addProductColorVariants error:", error);
+    return res.status(500).json({
+      message: "Failed to save color variants",
+      error: error.message,
+    });
+  }
+};
+
 module.exports = {
   importProductsFromCSV,
   createProduct,
@@ -1319,4 +1519,5 @@ module.exports = {
   syncInventoryFromFishbowl,
   getFishbowlPartDetails,
   searchProductsPublic,
+  addProductColorVariants,
 };

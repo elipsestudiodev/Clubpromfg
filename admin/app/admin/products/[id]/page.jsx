@@ -42,6 +42,101 @@ export default function ProductDetails() {
   const [hasChanges, setHasChanges] = useState(false);
   const [showCancelConfirm, setShowCancelConfirm] = useState(false);
 
+  // Multi-Color Variants state on Edit page
+  const PRESET_COLORS = [
+    { name: "Black", hex: "#18181A", code: "BLK" },
+    { name: "Beige", hex: "#D4C4A8", code: "BEI" },
+    { name: "Burberry", hex: "#2E3B4E", code: "BUR" },
+    { name: "Midnight", hex: "#22262B", code: "MID" },
+    { name: "Rift", hex: "#4C5148", code: "RFT" },
+    { name: "Strata", hex: "#5C5447", code: "STR" },
+    { name: "Tan", hex: "#C9B28A", code: "TAN" },
+    { name: "Navy", hex: "#1E2E4A", code: "NVY" },
+    { name: "Green", hex: "#254A33", code: "GRN" },
+    { name: "White", hex: "#F5F5F5", code: "WHT" },
+    { name: "Gray", hex: "#7D828A", code: "GRY" },
+    { name: "Red", hex: "#9B2C2C", code: "RED" },
+  ];
+  const [existingColorVariants, setExistingColorVariants] = useState([]);
+  const [newColorVariants, setNewColorVariants] = useState([]);
+  const [customColorInput, setCustomColorInput] = useState("");
+  const [savingVariants, setSavingVariants] = useState(false);
+
+  const togglePresetVariantColor = (preset) => {
+    setNewColorVariants((prev) => {
+      const exists = prev.some((v) => v.color.toLowerCase() === preset.name.toLowerCase());
+      if (exists) {
+        return prev.filter((v) => v.color.toLowerCase() !== preset.name.toLowerCase());
+      }
+      const existingMatch = existingColorVariants.find(
+        (ev) => (ev.color || "").toLowerCase() === preset.name.toLowerCase()
+      );
+      const baseSku = (editedProduct?.sku || product?.sku || "").trim();
+      return [
+        ...prev,
+        {
+          color: preset.name,
+          hex: preset.hex,
+          sku: existingMatch?.sku || (baseSku ? `${baseSku}-${preset.code}` : ""),
+          stock: existingMatch?.stock ?? editedProduct?.stock ?? 0,
+          regularPrice: existingMatch?.regularPrice ?? editedProduct?.regularPrice ?? "",
+          mtoAlways: existingMatch ? Boolean(existingMatch.mtoAlways) : Boolean(editedProduct?.mtoAlways),
+        },
+      ];
+    });
+  };
+
+  const addCustomVariantColor = () => {
+    const clean = customColorInput.trim();
+    if (!clean) return;
+    if (newColorVariants.some((v) => v.color.toLowerCase() === clean.toLowerCase())) {
+      toast.warning(`Color "${clean}" is already in the list`);
+      return;
+    }
+    const baseSku = (editedProduct?.sku || product?.sku || "").trim();
+    const code = clean.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 4) || "CLR";
+    setNewColorVariants((prev) => [
+      ...prev,
+      {
+        color: clean,
+        hex: "#9CA3AF",
+        sku: baseSku ? `${baseSku}-${code}` : "",
+        stock: editedProduct?.stock ?? 0,
+        regularPrice: editedProduct?.regularPrice ?? "",
+        mtoAlways: Boolean(editedProduct?.mtoAlways),
+      },
+    ]);
+    setCustomColorInput("");
+  };
+
+  const updateNewVariantField = (idx, key, val) => {
+    setNewColorVariants((prev) =>
+      prev.map((v, i) => (i === idx ? { ...v, [key]: val } : v))
+    );
+  };
+
+  const handleSaveColorVariants = async () => {
+    if (newColorVariants.length === 0) {
+      toast.error("Please select at least one color variant to add or update");
+      return;
+    }
+    setSavingVariants(true);
+    try {
+      const res = await api.post(`/product/${id}/color-variants`, {
+        colorVariants: newColorVariants,
+      });
+      toast.success(res.data?.message || "Color variants saved");
+      if (Array.isArray(res.data?.colorVariants)) {
+        setExistingColorVariants(res.data.colorVariants);
+      }
+      setNewColorVariants([]);
+    } catch (err) {
+      toast.error(err.response?.data?.message || "Failed to save color variants");
+    } finally {
+      setSavingVariants(false);
+    }
+  };
+
   // Image preview state
   const [mainImage, setMainImage] = useState("");
   const [imagePreviews, setImagePreviews] = useState({
@@ -72,6 +167,7 @@ export default function ProductDetails() {
         const prod = productRes.data;
         setProduct(prod);
         setEditedProduct({ ...prod });
+        setExistingColorVariants(Array.isArray(prod.colorVariants) ? prod.colorVariants : []);
 
         // Set initial main image
         if (prod.imageOne) {
@@ -511,15 +607,15 @@ export default function ProductDetails() {
 
             {Boolean(editedProduct.moqEnabled) && (
               <div className="space-y-3 pt-2 border-t border-amber-200/70 dark:border-amber-800/40">
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                  <div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-4 items-end">
+                  <div className="sm:col-span-2 lg:col-span-6 min-w-0 space-y-1.5">
                     <Label htmlFor="moqPricingMode">Pricing Mode</Label>
                     <Select
                       value={editedProduct.moqPricingMode || "DISCOUNT"}
                       onValueChange={(val) => handleFieldChange("moqPricingMode", val)}
                       disabled={isSubmitting}
                     >
-                      <SelectTrigger id="moqPricingMode">
+                      <SelectTrigger id="moqPricingMode" className="w-full min-w-0 bg-white dark:bg-background">
                         <SelectValue placeholder="Select pricing mode" />
                       </SelectTrigger>
                       <SelectContent>
@@ -532,22 +628,23 @@ export default function ProductDetails() {
                       </SelectContent>
                     </Select>
                   </div>
-                  <div>
-                    <Label htmlFor="moqQuantity">Minimum Wholesale Qty (MOQ)</Label>
+                  <div className="lg:col-span-3 min-w-0 space-y-1.5">
+                    <Label htmlFor="moqQuantity">Min Wholesale Qty (MOQ)</Label>
                     <Input
                       id="moqQuantity"
                       type="number"
                       min="2"
                       step="1"
+                      className="w-full bg-white dark:bg-background"
                       value={editedProduct.moqQuantity ?? 6}
                       onChange={(e) => handleFieldChange("moqQuantity", e.target.value)}
                       disabled={isSubmitting}
                     />
                   </div>
-                  <div>
+                  <div className="lg:col-span-3 min-w-0 space-y-1.5">
                     <Label htmlFor="moqDiscountPercent">
                       {(editedProduct.moqPricingMode || "DISCOUNT") === "SURCHARGE"
-                        ? "Single-Unit (1 pc) Markup (%)"
+                        ? "1-pc Markup (%)"
                         : "MOQ Discount (%)"}
                     </Label>
                     <Input
@@ -556,6 +653,7 @@ export default function ProductDetails() {
                       min="0"
                       max={(editedProduct.moqPricingMode || "DISCOUNT") === "SURCHARGE" ? "500" : "90"}
                       step="0.5"
+                      className="w-full bg-white dark:bg-background"
                       value={editedProduct.moqDiscountPercent ?? 10}
                       onChange={(e) => handleFieldChange("moqDiscountPercent", e.target.value)}
                       disabled={isSubmitting}
@@ -717,6 +815,189 @@ export default function ProductDetails() {
                 </div>
               </div>
             )}
+          </div>
+
+          {/* Multi-Color Variants Management (Existing + Add/Update) */}
+          <div className="md:col-span-2 rounded-lg border border-purple-200 bg-purple-50/40 dark:bg-purple-950/20 dark:border-purple-800/40 p-4 space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div>
+                <h4 className="text-sm font-semibold text-foreground">
+                  Color &amp; Multi-Color Variants (Configurator, QuickShop &amp; Fishbowl)
+                </h4>
+                <p className="text-xs text-muted-foreground">
+                  Edit this variant&apos;s color, switch between existing color variants, or add/update multiple color SKUs at once.
+                </p>
+              </div>
+              <div className="w-full sm:w-52">
+                <Input
+                  placeholder="Current variant color (e.g. Black)"
+                  value={editedProduct.color || ""}
+                  onChange={(e) => handleFieldChange("color", e.target.value)}
+                  disabled={isSubmitting}
+                  className="h-8 text-xs bg-white"
+                />
+              </div>
+            </div>
+
+            {existingColorVariants.length > 0 && (
+              <div className="space-y-1.5">
+                <p className="text-xs font-semibold text-purple-900 dark:text-purple-200">
+                  Existing Color Variants ({existingColorVariants.length}):
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  {existingColorVariants.map((ev) => {
+                    const isCurrent = Number(ev.id) === Number(id);
+                    const preset = PRESET_COLORS.find(
+                      (p) => p.name.toLowerCase() === (ev.color || "").toLowerCase()
+                    );
+                    return (
+                      <button
+                        key={ev.id}
+                        type="button"
+                        onClick={() => {
+                          if (!isCurrent) router.push(`/admin/products/${ev.id}`);
+                        }}
+                        className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border transition ${
+                          isCurrent
+                            ? "bg-purple-600 text-white border-purple-600 cursor-default"
+                            : "bg-white text-gray-800 border-gray-300 hover:border-purple-500 cursor-pointer"
+                        }`}
+                      >
+                        <span
+                          className="w-3 h-3 rounded-full border border-black/20 shrink-0"
+                          style={{ backgroundColor: preset?.hex || "#9CA3AF" }}
+                        />
+                        <span>{ev.color || "Default"}</span>
+                        <span className="opacity-75 text-[10px]">
+                          (Stock: {ev.stock}{ev.mtoAlways ? " • MTO" : ""})
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            <div className="space-y-2.5 pt-2 border-t border-purple-200/70">
+              <p className="text-xs font-semibold text-foreground">
+                Add or Update Multiple Color Variants:
+              </p>
+              <div className="flex flex-wrap gap-2">
+                {PRESET_COLORS.map((preset) => {
+                  const selected = newColorVariants.some(
+                    (v) => v.color.toLowerCase() === preset.name.toLowerCase()
+                  );
+                  return (
+                    <button
+                      key={preset.name}
+                      type="button"
+                      onClick={() => togglePresetVariantColor(preset)}
+                      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border transition cursor-pointer ${
+                        selected
+                          ? "bg-purple-600 text-white border-purple-600 shadow-xs"
+                          : "bg-white text-gray-700 border-gray-300 hover:border-purple-400"
+                      }`}
+                    >
+                      <span
+                        className="w-3 h-3 rounded-full border border-black/20 shrink-0"
+                        style={{ backgroundColor: preset.hex }}
+                      />
+                      {preset.name}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="flex gap-2 max-w-sm">
+                <Input
+                  placeholder="Add custom color (e.g. Forest Camo)"
+                  value={customColorInput}
+                  onChange={(e) => setCustomColorInput(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      addCustomVariantColor();
+                    }
+                  }}
+                />
+                <Button type="button" variant="outline" onClick={addCustomVariantColor}>
+                  Add
+                </Button>
+              </div>
+
+              {newColorVariants.length > 0 && (
+                <div className="space-y-2 pt-2">
+                  {newColorVariants.map((v, idx) => (
+                    <div
+                      key={v.color}
+                      className="grid grid-cols-1 sm:grid-cols-5 gap-2 items-center bg-white dark:bg-gray-900 p-2.5 rounded-md border text-xs"
+                    >
+                      <div className="flex items-center gap-2 font-semibold">
+                        <span
+                          className="w-3.5 h-3.5 rounded-full border border-black/20 shrink-0"
+                          style={{ backgroundColor: v.hex || "#9CA3AF" }}
+                        />
+                        <span className="truncate">{v.color}</span>
+                      </div>
+                      <Input
+                        placeholder="SKU / Fishbowl Part #"
+                        value={v.sku}
+                        onChange={(e) => updateNewVariantField(idx, "sku", e.target.value)}
+                        className="h-8 text-xs"
+                      />
+                      <Input
+                        type="number"
+                        min="0"
+                        placeholder="Stock"
+                        value={v.stock}
+                        onChange={(e) => updateNewVariantField(idx, "stock", e.target.value)}
+                        className="h-8 text-xs"
+                      />
+                      <Input
+                        type="number"
+                        min="0"
+                        step="0.01"
+                        placeholder="Price ($)"
+                        value={v.regularPrice}
+                        onChange={(e) => updateNewVariantField(idx, "regularPrice", e.target.value)}
+                        className="h-8 text-xs"
+                      />
+                      <div className="flex items-center justify-between gap-2">
+                        <label className="flex items-center gap-1.5 cursor-pointer text-[11px]">
+                          <input
+                            type="checkbox"
+                            checked={Boolean(v.mtoAlways)}
+                            onChange={(e) => updateNewVariantField(idx, "mtoAlways", e.target.checked)}
+                            className="h-3.5 w-3.5 accent-orange-500"
+                          />
+                          Always MTO
+                        </label>
+                        <button
+                          type="button"
+                          onClick={() => setNewColorVariants((prev) => prev.filter((_, i) => i !== idx))}
+                          className="text-red-500 hover:text-red-700 p-1"
+                          title="Remove"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                  <div className="flex justify-end pt-1">
+                    <Button
+                      type="button"
+                      onClick={handleSaveColorVariants}
+                      disabled={savingVariants}
+                      className="bg-purple-600 hover:bg-purple-700 text-white"
+                    >
+                      {savingVariants
+                        ? "Saving Variants..."
+                        : `Save ${newColorVariants.length} Color Variant(s)`}
+                    </Button>
+                  </div>
+                </div>
+              )}
+            </div>
           </div>
 
           <div className="md:col-span-2">

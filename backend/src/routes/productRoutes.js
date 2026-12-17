@@ -12,6 +12,7 @@ const {
   syncInventoryFromFishbowl,
   getFishbowlPartDetails,
   searchProductsPublic,
+  addProductColorVariants,
   // toggleProductField,
 } = require('../controllers/productController');
 
@@ -38,6 +39,9 @@ router.post('/bulk-delete-products', authenticateToken, bulkDeleteProducts);
 
 // Update single product
 router.put('/product/:id', authenticateToken, upload.productNamedImages, updateProduct);
+
+// Add / update multiple color variants for an existing product
+router.post('/product/:id/color-variants', authenticateToken, addProductColorVariants);
 
 router.post("/products/import-csv", importProductsFromCSV);
 
