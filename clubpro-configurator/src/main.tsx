@@ -3,10 +3,10 @@ import { createRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
 import './index.css';
 import App from './App.tsx';
-
+// basename="/ClubPro-Configurator/dev"
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <BrowserRouter basename="/ClubPro-Configurator/dev">
+    <BrowserRouter >
       <App />
     </BrowserRouter>
   </StrictMode>
