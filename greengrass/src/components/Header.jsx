@@ -35,7 +35,7 @@ export default function Header() {
   }, []);
 
   return (
-    <header className="sticky top-0 z-50 w-full bg-white/10 backdrop-blur-md border-b border-white/30 px-8 py-4 flex items-center justify-between shadow-sm transition-all duration-300">
+    <header className="sticky top-0 z-50 w-full bg-white border-b border-gray-200 px-8 py-4 flex items-center justify-between shadow-sm transition-all duration-300">
       {/* Logo */}
       {/* <Link to="/">
         <img
