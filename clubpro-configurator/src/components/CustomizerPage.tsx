@@ -669,12 +669,13 @@ export const CustomizerPage: React.FC<CustomizerPageProps> = ({
       }
       sendCoverVisibilityMessage(true, brand.name, selectedWheel?.id);
     } else {
-      // Uncovered: turn OFF Covered, turn ON Uncovered, and restore active enclosure mesh
-      sendCoverVisibilityMessage(false, brand.name, selectedWheel?.id);
-      if (isEnclosureHiddenByCoverRef.current && selectedEnclosure) {
-        showActiveEnclosureMesh(selectedEnclosure);
-        isEnclosureHiddenByCoverRef.current = false;
-      }
+      // Uncovered: turn OFF Covered, restore active enclosure mesh (and its color/fold), then emit Uncovered last
+      sendCoverVisibilityMessage(false, brand.name, selectedWheel?.id, () => {
+        if (isEnclosureHiddenByCoverRef.current && selectedEnclosure) {
+          showActiveEnclosureMesh(selectedEnclosure);
+          isEnclosureHiddenByCoverRef.current = false;
+        }
+      });
     }
   };
 

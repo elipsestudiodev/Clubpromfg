@@ -681,7 +681,8 @@ export function sendCoverMessage(
 export function sendCoverVisibilityMessage(
   isCovered: boolean,
   cartName?: string,
-  _wheelIdOrName?: string
+  _wheelIdOrName?: string,
+  onBeforeShowUncovered?: () => void
 ): void {
   void _wheelIdOrName;
   const cartPrefix = resolveCartPrefix(cartName ?? lastScheduledCart);
@@ -700,6 +701,7 @@ export function sendCoverVisibilityMessage(
       emitUIInteraction({ cart: `${cartPrefix}_Cover` });
       activeCartCoverByCart[cartPrefix] = null;
     }
+    onBeforeShowUncovered?.();
     if (!activeUncoveredCoverByCart[cartPrefix]) {
       emitUIInteraction({ cart: `${cartPrefix}_Uncover` });
       activeUncoveredCoverByCart[cartPrefix] = 'Uncover';
