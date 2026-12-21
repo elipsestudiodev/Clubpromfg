@@ -18,7 +18,7 @@ import MadeToOrderBanner from "../components/MadeToOrderBadge";
 import cardImg from "/assets/cpm_club_car.webp";
 import {
   ArrowRight, Trash2, ShoppingCart, Check, CreditCard, Lock, Loader2,
-  ShieldCheck, CheckCircle2, AlertCircle, ChevronRight, ChevronDown, Truck, Zap,
+  ShieldCheck, CheckCircle2, AlertCircle, ChevronLeft, ChevronRight, ChevronDown, Truck, Zap,
   Image as ImageIcon, Upload, FileText, Plus, X
 } from "lucide-react";
 import { API_HOST, BASE_URL } from "../utils/api";
@@ -28,8 +28,13 @@ const ACCEPTED_LOGO_EXTS = ".png,.jpg,.jpeg,.webp,.svg,.pdf,.ai,.eps,.dst";
 
 export default function Checkout() {
   const navigate = useNavigate();
-  const { carts, updateQty, updateItemLogos, removeItem, clearCart } = useCart();
+  const { carts, updateQty, updateItemLogos, removeItem, clearCart, buildSnapshots } = useCart();
   const items = carts || []; // flat array of products
+  const [activeSnapshotIdx, setActiveSnapshotIdx] = useState(0);
+
+  useEffect(() => {
+    setActiveSnapshotIdx(0);
+  }, [buildSnapshots]);
 
   /* ── User Logo Library state (Green Grass) ─────────────── */
   const [userLogos, setUserLogos] = useState([]);
@@ -623,24 +628,116 @@ export default function Checkout() {
       </div>
 
       <div className="container mx-auto px-6 flex flex-col lg:flex-row gap-8 lg:gap-12 items-start">
-        {/* LEFT: Product Image */}
-        <div className="lg:w-[60%] space-y-6 lg:sticky lg:top-[190px] w-full">
-          <div className="relative rounded-3xl overflow-hidden shadow-2xl border border-gray-200 h-[350px] lg:h-[450px] group transition-all duration-300">
-            <div
-              className="absolute inset-0 w-full h-full bg-contain bg-center bg-no-repeat transition-transform duration-700 p-6"
-              style={{ backgroundImage: `url(${cardImg})` }}
-            >
-              <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent" />
-            </div>
-            <div className="absolute top-0 left-0 right-0 p-6 flex justify-between items-start z-10">
-              <span className="bg-[#f9c821]/90 text-white px-4 py-3 rounded-full text-xs font-bold tracking-widest">
-                PREMIUM SERIES
-              </span>
-              <button className="bg-white/95 backdrop-blur-md border border-gray-300 px-6 py-3 rounded-full shadow-lg text-xs font-bold tracking-widest flex items-center gap-2 text-gray-900 cursor-default">
-                NICE BUILD! <Check className="w-4 h-4 text-[#f9c821]" />
-              </button>
-            </div>
-          </div>
+        {/* LEFT: Live Captured 3D Build Preview (Left & Right Angles) or Fallback Image */}
+        <div className="lg:w-[60%] space-y-4 lg:sticky lg:top-[190px] w-full">
+          {(() => {
+            const hasSnapshots = Array.isArray(buildSnapshots) && buildSnapshots.length > 0;
+            const currentSnap = hasSnapshots
+              ? buildSnapshots[Math.min(activeSnapshotIdx, buildSnapshots.length - 1)]
+              : null;
+
+            return (
+              <>
+                <div className="relative rounded-3xl overflow-hidden shadow-2xl border border-gray-200 h-[350px] lg:h-[480px] group transition-all duration-300 bg-gray-900">
+                  {currentSnap ? (
+                    <img
+                      src={currentSnap.dataUrl}
+                      alt={currentSnap.label || "Your Custom 3D Build"}
+                      className="w-full h-full object-cover transition-opacity duration-300"
+                    />
+                  ) : (
+                    <div
+                      className="absolute inset-0 w-full h-full bg-contain bg-center bg-no-repeat bg-white transition-transform duration-700 p-6"
+                      style={{ backgroundImage: `url(${cardImg})` }}
+                    />
+                  )}
+
+                  <div className="absolute inset-0 bg-gradient-to-t from-black/50 via-transparent to-black/15 pointer-events-none" />
+
+                  {/* Top Badges */}
+                  <div className="absolute top-0 left-0 right-0 p-5 flex justify-between items-start z-10">
+                    <span className="bg-[#f9c821] text-black px-4 py-2 rounded-full text-xs font-extrabold tracking-widest uppercase shadow-md">
+                      {hasSnapshots ? "YOUR CUSTOM 3D BUILD" : "PREMIUM SERIES"}
+                    </span>
+                    <span className="bg-white/95 backdrop-blur-md border border-gray-300 px-5 py-2 rounded-full shadow-lg text-xs font-bold tracking-widest flex items-center gap-2 text-gray-900">
+                      NICE BUILD! <Check className="w-4 h-4 text-[#f9c821]" />
+                    </span>
+                  </div>
+
+                  {/* Prev / Next Arrows for Multiple Angles */}
+                  {hasSnapshots && buildSnapshots.length > 1 && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setActiveSnapshotIdx((prev) =>
+                            prev === 0 ? buildSnapshots.length - 1 : prev - 1
+                          )
+                        }
+                        className="absolute left-4 top-1/2 -translate-y-1/2 z-10 w-10 h-10 rounded-full bg-white/90 hover:bg-white text-gray-900 shadow-lg flex items-center justify-center transition cursor-pointer"
+                        aria-label="Previous build angle"
+                      >
+                        <ChevronLeft className="w-5 h-5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setActiveSnapshotIdx((prev) =>
+                            prev === buildSnapshots.length - 1 ? 0 : prev + 1
+                          )
+                        }
+                        className="absolute right-4 top-1/2 -translate-y-1/2 z-10 w-10 h-10 rounded-full bg-white/90 hover:bg-white text-gray-900 shadow-lg flex items-center justify-center transition cursor-pointer"
+                        aria-label="Next build angle"
+                      >
+                        <ChevronRight className="w-5 h-5" />
+                      </button>
+                    </>
+                  )}
+
+                  {/* Bottom Angle Label */}
+                  {currentSnap && (
+                    <div className="absolute bottom-4 left-5 right-5 flex items-center justify-between z-10">
+                      <span className="bg-black/70 backdrop-blur-xs text-white text-xs font-semibold px-3.5 py-1.5 rounded-full">
+                        {currentSnap.label || `Angle ${activeSnapshotIdx + 1}`}
+                      </span>
+                      {buildSnapshots.length > 1 && (
+                        <span className="bg-black/70 backdrop-blur-xs text-white/90 text-xs font-medium px-3 py-1.5 rounded-full">
+                          {activeSnapshotIdx + 1} / {buildSnapshots.length}
+                        </span>
+                      )}
+                    </div>
+                  )}
+                </div>
+
+                {/* Left & Right Captured Angle Thumbnails */}
+                {hasSnapshots && buildSnapshots.length > 1 && (
+                  <div className="grid grid-cols-2 gap-3">
+                    {buildSnapshots.map((snap, idx) => (
+                      <button
+                        key={idx}
+                        type="button"
+                        onClick={() => setActiveSnapshotIdx(idx)}
+                        className={`relative rounded-2xl overflow-hidden border-2 transition cursor-pointer h-28 sm:h-32 bg-gray-900 ${
+                          activeSnapshotIdx === idx
+                            ? "border-[#f9c821] ring-2 ring-[#f9c821]/40 shadow-md"
+                            : "border-gray-200 hover:border-amber-300 opacity-80 hover:opacity-100"
+                        }`}
+                      >
+                        <img
+                          src={snap.dataUrl}
+                          alt={snap.label || `View ${idx + 1}`}
+                          className="w-full h-full object-cover"
+                        />
+                        <span className="absolute bottom-2 left-2 bg-black/75 text-white text-[11px] font-semibold px-2.5 py-0.5 rounded-full">
+                          {snap.label || `View ${idx + 1}`}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </>
+            );
+          })()}
         </div>
 
         {/* RIGHT: Cart Details, Shipping Address & Payment Form */}

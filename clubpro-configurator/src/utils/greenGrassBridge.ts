@@ -8,10 +8,16 @@ export interface GreenGrassCartBridgeItem {
   image?: string | null;
 }
 
+export interface GreenGrassBuildSnapshot {
+  label: string;
+  dataUrl: string;
+}
+
 export interface SendBuildToCartPayload {
   brand: string;
   model?: string;
   items: GreenGrassCartBridgeItem[];
+  buildSnapshots?: GreenGrassBuildSnapshot[];
   redirectToCheckout?: boolean;
 }
 
@@ -79,6 +85,7 @@ export function sendBuildToGreenGrassCart(
         brand: payload.brand || '',
         model: payload.model || '',
         redirectToCheckout: payload.redirectToCheckout !== false,
+        buildSnapshots: Array.isArray(payload.buildSnapshots) ? payload.buildSnapshots : [],
         items: items.map((item) => ({
           id: item.id ?? null,
           sku: item.sku || '',

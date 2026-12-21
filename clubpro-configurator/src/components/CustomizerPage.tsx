@@ -42,6 +42,7 @@ import {
   sendBuildToGreenGrassCart,
   type GreenGrassCartBridgeItem,
 } from '../utils/greenGrassBridge';
+import { captureLeftRightSnapshots } from '../utils/captureStreamSnapshots';
 import {
   addStreamMessageListener,
   cancelStartupSequence,
@@ -975,10 +976,16 @@ export const CustomizerPage: React.FC<CustomizerPageProps> = ({
 
     setIsSendingToCart(true);
     try {
+      // Capture live 3D Right & Left angle snapshots from the StreamPixel WebRTC video
+      const buildSnapshots = await captureLeftRightSnapshots(
+        enclosureImg || brand.cartImage || null
+      );
+
       const ack = await sendBuildToGreenGrassCart({
         brand: activeBrandGroup?.name || brand.name,
         model: brandDisplayTitle || brand.name,
         items: itemsToSend,
+        buildSnapshots,
         redirectToCheckout: true,
       });
 

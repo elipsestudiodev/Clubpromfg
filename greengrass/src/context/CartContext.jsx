@@ -15,6 +15,33 @@ export const CartProvider = ({ children }) => {
     return savedCart ? JSON.parse(savedCart) : [];
   });
 
+  // Store captured 3D Configurator build snapshots (Left & Right angle views)
+  const [buildSnapshots, setBuildSnapshotsState] = useState(() => {
+    try {
+      const saved = localStorage.getItem("greengrass_build_snapshots");
+      const parsed = saved ? JSON.parse(saved) : [];
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  });
+
+  const setBuildSnapshots = (snapshots) => {
+    const clean = Array.isArray(snapshots)
+      ? snapshots.filter((s) => s && typeof s.dataUrl === "string" && s.dataUrl.length > 0).slice(0, 4)
+      : [];
+    setBuildSnapshotsState(clean);
+    try {
+      if (clean.length > 0) {
+        localStorage.setItem("greengrass_build_snapshots", JSON.stringify(clean));
+      } else {
+        localStorage.removeItem("greengrass_build_snapshots");
+      }
+    } catch {
+      // Ignore quota exceeded — keep in memory for current checkout session
+    }
+  };
+
   // Save to localStorage whenever cart changes
   useEffect(() => {
     localStorage.setItem("cart", JSON.stringify(carts));
@@ -165,10 +192,24 @@ export const CartProvider = ({ children }) => {
   };
 
   // Clear all cart
-  const clearCart = () => setCarts([]);
+  const clearCart = () => {
+    setCarts([]);
+    setBuildSnapshots([]);
+  };
 
   return (
-    <CartContext.Provider value={{ carts, addItem, updateQty, updateItemLogos, removeItem, clearCart }}>
+    <CartContext.Provider
+      value={{
+        carts,
+        addItem,
+        updateQty,
+        updateItemLogos,
+        removeItem,
+        clearCart,
+        buildSnapshots,
+        setBuildSnapshots,
+      }}
+    >
       {children}
     </CartContext.Provider>
   );

@@ -113,7 +113,7 @@ async function resolveBackendProduct(rawItem, contextBrand, contextModel) {
 export default function ConfiguratorIframe({ configuratorSlug, brandName }) {
   const iframeRef = useRef(null);
   const navigate = useNavigate();
-  const { addItem } = useCart();
+  const { addItem, setBuildSnapshots } = useCart();
 
   const [iframeLoaded, setIframeLoaded] = useState(false);
   const [syncingCart, setSyncingCart] = useState(false);
@@ -175,6 +175,11 @@ export default function ConfiguratorIframe({ configuratorSlug, brandName }) {
 
         addItem(resolvedItems);
 
+        // Store live 3D Right/Left build snapshots captured by the configurator
+        if (Array.isArray(data.buildSnapshots) && data.buildSnapshots.length > 0) {
+          setBuildSnapshots(data.buildSnapshots);
+        }
+
         // Notify the iframe that items were added cleanly
         event.source?.postMessage?.(
           {
@@ -215,7 +220,7 @@ export default function ConfiguratorIframe({ configuratorSlug, brandName }) {
 
     window.addEventListener("message", handleMessage);
     return () => window.removeEventListener("message", handleMessage);
-  }, [addItem, brandName, navigate]);
+  }, [addItem, setBuildSnapshots, brandName, navigate]);
 
   return (
     <div className="container mx-auto px-4 md:px-6">
