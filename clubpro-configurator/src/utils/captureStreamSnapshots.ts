@@ -1,6 +1,17 @@
+import { addStreamMessageListener, resolveCartPrefix, sendCamMessage } from './pixelStreaming';
+
 export interface CapturedBuildSnapshot {
   label: string;
   dataUrl: string;
+}
+
+export function getUnrealCameraCommands(cartName?: string | null) {
+  const prefix = resolveCartPrefix(cartName);
+  return {
+    LEFT: `${prefix}_LeftCamera`,
+    RIGHT: `${prefix}_RightCamera`,
+    DEFAULT: `${prefix}_DefaultCamera`,
+  };
 }
 
 function wait(ms: number): Promise<void> {
@@ -19,7 +30,7 @@ function findActiveStreamVideo(): HTMLVideoElement | null {
 
 /**
  * Captures a single crisp JPEG frame from the live WebRTC StreamPixel <video>
- * via an offscreen canvas (capped at maxWidth for fast postMessage + localStorage).
+ * via an offscreen canvas.
  */
 function captureVideoFrame(
   video: HTMLVideoElement,
@@ -43,7 +54,6 @@ function captureVideoFrame(
 
     ctx.drawImage(video, 0, 0, outW, outH);
     const dataUrl = canvas.toDataURL('image/jpeg', quality);
-    // Reject empty/corrupt captures
     if (!dataUrl || dataUrl.length < 1500) return null;
     return dataUrl;
   } catch (err) {
@@ -53,63 +63,108 @@ function captureVideoFrame(
 }
 
 /**
- * Smoothly orbits the Unreal camera horizontally by dispatching a synthetic
- * left-mouse drag directly on the StreamPixel <video> element (matching
- * StreamPixelPlayer's capture-phase drag guard).
+ * Checks whether an incoming Unreal message acknowledges that the requested camera
+ * position is ready (e.g. `{ type: "camera_ready", camera: "Left_Camera", status: "ok" }`,
+ * `{ status: "ok", camera: "Left_Camera" }`, or string `"Left_Camera_OK"` / `"ok"`).
  */
-async function orbitStreamCamera(
-  video: HTMLVideoElement,
-  deltaX: number,
-  steps = 12,
-  stepDelayMs = 24
-): Promise<void> {
-  const rect = video.getBoundingClientRect();
-  if (rect.width < 20 || rect.height < 20) return;
+function isMatchingCameraAck(data: unknown, expectedCommand: string): boolean {
+  const expectedLower = expectedCommand.toLowerCase();
+  const sideToken = expectedLower.includes('left') ? 'left' : 'right';
 
-  const startX = rect.left + rect.width * 0.5;
-  const startY = rect.top + rect.height * 0.5;
+  if (typeof data === 'string') {
+    const text = data.trim().toLowerCase();
+    if (
+      text === 'ok' ||
+      text === `${expectedLower}_ok` ||
+      text === `${expectedLower}_ready` ||
+      text === `${sideToken}_camera_ok` ||
+      text === `${sideToken}_ok` ||
+      (text.includes(sideToken) && (text.includes('ok') || text.includes('ready') || text.includes('done')))
+    ) {
+      return true;
+    }
+    return false;
+  }
 
-  const makeMouseInit = (x: number, y: number, buttons: number, movementX = 0): MouseEventInit => ({
-    bubbles: true,
-    cancelable: true,
-    view: window,
-    button: 0,
-    buttons,
-    clientX: x,
-    clientY: y,
-    movementX,
-    movementY: 0,
-  });
+  if (data && typeof data === 'object') {
+    const rec = data as Record<string, unknown>;
+    const typeVal = String(rec.type || rec.event || '').trim().toLowerCase();
+    const statusVal = String(rec.status || rec.value || rec.result || '').trim().toLowerCase();
+    const camVal = String(rec.camera || rec.cam || rec.cart || '').trim().toLowerCase();
 
-  try {
-    // 1. Press down inside container/video so StreamPixelPlayer marks isContainerDragRef = true
-    video.dispatchEvent(new MouseEvent('mousedown', makeMouseInit(startX, startY, 1, 0)));
-    await wait(20);
+    const isPositiveStatus =
+      statusVal === 'ok' ||
+      statusVal === 'ready' ||
+      statusVal === 'done' ||
+      statusVal === 'success' ||
+      statusVal === 'true';
 
-    // 2. Smooth incremental drag
-    const stepX = deltaX / steps;
-    let currentX = startX;
-    for (let i = 1; i <= steps; i++) {
-      currentX = startX + stepX * i;
-      video.dispatchEvent(new MouseEvent('mousemove', makeMouseInit(currentX, startY, 1, stepX)));
-      await wait(stepDelayMs);
+    // Exact camera match (preferred)
+    if (camVal && (camVal === expectedLower || camVal.includes(sideToken))) {
+      if (isPositiveStatus || typeVal.includes('camera') || typeVal.includes('ready') || typeVal.includes('ok')) {
+        return true;
+      }
     }
 
-    // 3. Release cleanly so Unreal stops orbiting
-    video.dispatchEvent(new MouseEvent('mouseup', makeMouseInit(currentX, startY, 0, 0)));
-    window.dispatchEvent(new MouseEvent('mouseup', makeMouseInit(currentX, startY, 0, 0)));
-  } catch (err) {
-    console.warn('[SnapshotCapture] Camera orbit dispatch warning:', err);
+    // Generic camera_ready or simple { status: "ok" } response while waiting
+    if ((typeVal === 'camera_ready' || typeVal === 'camera_ok') && (!camVal || camVal.includes(sideToken))) {
+      return true;
+    }
+    if (!camVal && isPositiveStatus) {
+      return true;
+    }
   }
+
+  return false;
 }
 
 /**
- * Captures 2 crisp angle snapshots (Right / Front-Right View + Left / Opposite View)
- * of the live 3D configured golf cart before adding to GreenGrass Checkout.
- * Falls back cleanly to a static preview image if the 3D stream is not active.
+ * Sends a camera command to Unreal (`{ cart: "Left_Camera" }` / `{ cart: "Right_Camera" }`)
+ * and resolves as soon as Unreal replies with OK (or falls back after timeoutMs so checkout never hangs).
+ */
+function sendCameraAndWaitForOk(
+  cameraCommand: string,
+  timeoutMs = 2500
+): Promise<{ acknowledged: boolean }> {
+  return new Promise((resolve) => {
+    let settled = false;
+
+    const finish = (acknowledged: boolean) => {
+      if (settled) return;
+      settled = true;
+      window.clearTimeout(timer);
+      unsubscribe();
+      resolve({ acknowledged });
+    };
+
+    const unsubscribe = addStreamMessageListener((data) => {
+      if (isMatchingCameraAck(data, cameraCommand)) {
+        console.log(`[SnapshotCapture] ← Unreal confirmed ${cameraCommand} ready:`, data);
+        finish(true);
+      }
+    });
+
+    const timer = window.setTimeout(() => {
+      console.warn(
+        `[SnapshotCapture] Timed out waiting for Unreal OK on ${cameraCommand} (${timeoutMs}ms) — capturing current frame.`
+      );
+      finish(false);
+    }, timeoutMs);
+
+    console.log(`[SnapshotCapture] → Sending Unreal camera command: { cart: "${cameraCommand}" }`);
+    sendCamMessage(cameraCommand);
+  });
+}
+
+/**
+ * Per-cart Unreal-driven Left & Right camera screenshot sequence (<CartPrefix>_<Action> format):
+ *  1. Send `{ cart: "<Prefix>_LeftCamera" }` -> wait for Unreal `<Prefix>_LeftCamera_OK` -> capture Left View
+ *  2. Send `{ cart: "<Prefix>_RightCamera" }` -> wait for Unreal `<Prefix>_RightCamera_OK` -> capture Right View
+ *  3. Send `{ cart: "<Prefix>_DefaultCamera" }` (non-blocking) to restore default camera
  */
 export async function captureLeftRightSnapshots(
-  fallbackImageUrl?: string | null
+  fallbackImageUrl?: string | null,
+  cartName?: string | null
 ): Promise<CapturedBuildSnapshot[]> {
   const video = findActiveStreamVideo();
 
@@ -119,34 +174,33 @@ export async function captureLeftRightSnapshots(
       : [];
   }
 
+  const cmds = getUnrealCameraCommands(cartName);
   const snapshots: CapturedBuildSnapshot[] = [];
 
-  // 1. Capture View 1 (Current / Right-Side Angle)
-  const firstShot = captureVideoFrame(video);
-  if (firstShot) {
-    snapshots.push({
-      label: 'Right View',
-      dataUrl: firstShot,
-    });
-  }
-
-  // 2. Smoothly orbit horizontally to the opposite side (Left Angle), wait for Unreal/WebRTC frame settle, and capture View 2
-  const rect = video.getBoundingClientRect();
-  const orbitDeltaX = Math.max(180, Math.round(rect.width * 0.34));
-
-  await orbitStreamCamera(video, orbitDeltaX, 12, 22);
-  await wait(450);
-
-  const secondShot = captureVideoFrame(video);
-  if (secondShot && secondShot !== firstShot) {
+  // 1. Move to Left Camera -> wait for Unreal OK -> brief WebRTC frame flush -> capture Left View
+  await sendCameraAndWaitForOk(cmds.LEFT, 2500);
+  await wait(220);
+  const leftShot = captureVideoFrame(video);
+  if (leftShot) {
     snapshots.push({
       label: 'Left View',
-      dataUrl: secondShot,
+      dataUrl: leftShot,
     });
   }
 
-  // 3. Gently restore camera back to original angle in background
-  void orbitStreamCamera(video, -orbitDeltaX, 10, 18);
+  // 2. Move to Right Camera -> wait for Unreal OK -> brief WebRTC frame flush -> capture Right View
+  await sendCameraAndWaitForOk(cmds.RIGHT, 2500);
+  await wait(220);
+  const rightShot = captureVideoFrame(video);
+  if (rightShot) {
+    snapshots.push({
+      label: 'Right View',
+      dataUrl: rightShot,
+    });
+  }
+
+  // 3. Optionally restore default camera in background
+  sendCamMessage(cmds.DEFAULT);
 
   if (snapshots.length === 0 && fallbackImageUrl) {
     return [{ label: 'Configured Build Preview', dataUrl: fallbackImageUrl }];

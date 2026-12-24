@@ -976,9 +976,10 @@ export const CustomizerPage: React.FC<CustomizerPageProps> = ({
 
     setIsSendingToCart(true);
     try {
-      // Capture live 3D Right & Left angle snapshots from the StreamPixel WebRTC video
+      // Capture live 3D Left & Right angle snapshots from the StreamPixel WebRTC video
       const buildSnapshots = await captureLeftRightSnapshots(
-        enclosureImg || brand.cartImage || null
+        enclosureImg || brand.cartImage || null,
+        brand.name
       );
 
       const ack = await sendBuildToGreenGrassCart({

@@ -275,7 +275,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
               {isCheckingOut ? (
                 <>
                   <Loader2 className="w-4 h-4 animate-spin" />
-                  Adding to Cart...
+                  Capturing Build Views...
                 </>
               ) : (
                 <>
