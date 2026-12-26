@@ -631,7 +631,8 @@ export default function Checkout() {
         {/* LEFT: Live Captured 3D Build Preview (Left & Right Angles) or Fallback Image */}
         <div className="lg:w-[60%] space-y-4 lg:sticky lg:top-[190px] w-full">
           {(() => {
-            const hasSnapshots = Array.isArray(buildSnapshots) && buildSnapshots.length > 0;
+            const hasSnapshots =
+              items.length > 0 && Array.isArray(buildSnapshots) && buildSnapshots.length > 0;
             const currentSnap = hasSnapshots
               ? buildSnapshots[Math.min(activeSnapshotIdx, buildSnapshots.length - 1)]
               : null;

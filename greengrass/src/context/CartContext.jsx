@@ -42,10 +42,13 @@ export const CartProvider = ({ children }) => {
     }
   };
 
-  // Save to localStorage whenever cart changes
+  // Save to localStorage whenever cart changes; auto-clear stale build snapshots when cart is empty
   useEffect(() => {
     localStorage.setItem("cart", JSON.stringify(carts));
-  }, [carts]);
+    if (carts.length === 0 && buildSnapshots.length > 0) {
+      setBuildSnapshots([]);
+    }
+  }, [carts, buildSnapshots.length]);
 
   // Auto-enrich older cart items missing MOQ metadata from backend
   useEffect(() => {
@@ -188,7 +191,13 @@ export const CartProvider = ({ children }) => {
 
   // Remove product
   const removeItem = (id) => {
-    setCarts((prev) => prev.filter((item) => item.id !== id));
+    setCarts((prev) => {
+      const next = prev.filter((item) => item.id !== id);
+      if (next.length === 0) {
+        setBuildSnapshots([]);
+      }
+      return next;
+    });
   };
 
   // Clear all cart
